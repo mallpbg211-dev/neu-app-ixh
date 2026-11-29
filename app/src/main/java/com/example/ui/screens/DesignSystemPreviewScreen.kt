@@ -119,6 +119,7 @@ private data class TypographyRowSpec(
  * Menguji seluruh Color Tokens, Typography Poppins, Spacing, Radius, Border/Shadow,
  * Icon System, serta Reusable UI Components sesuai referensi_desain_system.png.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DesignSystemPreviewScreen(
     onClosePreview: (() -> Unit)? = null,
