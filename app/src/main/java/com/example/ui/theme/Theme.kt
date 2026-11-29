@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.LayerBackdrop
 
 // ============================================================================
 // IX-H HUB 1.0 — HYBRID PREMIUM NEUBRUTALISM DESIGN TOKENS
@@ -107,9 +108,55 @@ data class IxhDesignTokens(
     val primaryStrokeWidth: Dp = 2.4.dp,
     val secondaryStrokeWidth: Dp = 2.dp,
     val shadowOffsetY: Dp = 4.dp
-)
+) {
+    val isGlass: Boolean get() = style == VisualThemeStyle.LIQUID_GLASS
+    val resolvedBackground: Color
+        get() = if (darkMode) Color(0xFF161519) else IxhBackgroundCream
+    val resolvedSurface: Color
+        get() = when {
+            darkMode && isGlass && !lowRamSolidMode -> Color(0xFF26242C).copy(alpha = 0.88f)
+            darkMode -> Color(0xFF232127)
+            isGlass && !lowRamSolidMode -> Color(0xFFFFFFFF).copy(alpha = 0.86f)
+            else -> IxhSurfacePrimary
+        }
+    val resolvedSurfaceMuted: Color
+        get() = if (darkMode) Color(0xFF322F38) else IxhSurfaceSecondary
+    val resolvedInk: Color
+        get() = if (darkMode) Color(0xFFF7F2E4) else IxhCharcoal
+    val resolvedTextSecondary: Color
+        get() = if (darkMode) Color(0xFFC5BCAE) else IxhTextSecondary
+    val resolvedOutline: Color
+        get() = when {
+            darkMode && isGlass -> Color(0xFF5D5647)
+            darkMode -> Color(0xFFE0B422)
+            isGlass -> IxhGlassBorder
+            else -> IxhCharcoal
+        }
+    val resolvedShadowColor: Color
+        get() = if (darkMode) Color(0xFF0A090C) else IxhCharcoal
+    val resolvedYellowSoft: Color
+        get() = if (darkMode) Color(0xFF3A3114) else IxhLightYellow
+    val resolvedSuccessBg: Color
+        get() = if (darkMode) Color(0xFF173626) else IxhSuccessBg
+    val resolvedSuccessText: Color
+        get() = if (darkMode) Color(0xFF7DE2AD) else IxhSuccessText
+    val resolvedWarningBg: Color
+        get() = if (darkMode) Color(0xFF3D2E10) else IxhWarningBg
+    val resolvedWarningText: Color
+        get() = if (darkMode) Color(0xFFFFCF70) else IxhWarningText
+    val resolvedErrorBg: Color
+        get() = if (darkMode) Color(0xFF421C1F) else IxhErrorBg
+    val resolvedErrorText: Color
+        get() = if (darkMode) Color(0xFFFF8E94) else IxhErrorText
+    val resolvedInfoBg: Color
+        get() = if (darkMode) Color(0xFF172F49) else IxhInfoBg
+    val resolvedInfoText: Color
+        get() = if (darkMode) Color(0xFF8BC4FF) else IxhInfoText
+}
 
 val LocalIxhDesign = staticCompositionLocalOf { IxhDesignTokens() }
+
+val LocalLayerBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
 private val LightColorScheme = lightColorScheme(
     primary = IxhPrimaryYellow,
@@ -145,14 +192,23 @@ private val DarkColorScheme = darkColorScheme(
     onPrimaryContainer = IxhLightYellow,
     secondary = IxhSecondaryYellow,
     onSecondary = IxhCharcoal,
-    background = Color(0xFF18171A),
+    secondaryContainer = Color(0xFF172F49),
+    onSecondaryContainer = Color(0xFFD4E8FC),
+    tertiary = IxhSuccess,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFF173626),
+    onTertiaryContainer = Color(0xFF7DE2AD),
+    background = Color(0xFF161519),
     onBackground = Color(0xFFF7F2E4),
-    surface = Color(0xFF242227),
+    surface = Color(0xFF232127),
     onSurface = Color(0xFFF7F2E4),
-    surfaceVariant = Color(0xFF333037),
-    onSurfaceVariant = Color(0xFFC8C0B0),
+    surfaceVariant = Color(0xFF322F38),
+    onSurfaceVariant = Color(0xFFC5BCAE),
     error = IxhError,
-    outline = IxhPrimaryYellow,
+    onError = Color.White,
+    errorContainer = Color(0xFF421C1F),
+    onErrorContainer = Color(0xFFFFB4B8),
+    outline = Color(0xFFE0B422),
     outlineVariant = Color(0xFF464239)
 )
 

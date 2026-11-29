@@ -4,34 +4,107 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.security.MessageDigest
+import java.security.NoSuchAlgorithmException
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 object PasswordSecurity {
-    private const val SALT_PREFIX = "ixh_hub_v2_salt"
+    private const val LEGACY_V2_SALT_PREFIX = "ixh_hub_v2_salt"
+    private const val V3_PREFIX = "v3"
+    private const val ALG_SHA256 = "pbkdf2-sha256"
+    private const val ALG_SHA1 = "pbkdf2-sha1"
+    private const val PBKDF2_ITERATIONS = 120_000
+    private const val SALT_BYTES = 16
+    private const val KEY_BITS = 256
+    private val secureRandom = SecureRandom()
+
+    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+
+    private fun hexToBytes(hex: String): ByteArray? {
+        if (hex.length % 2 != 0) return null
+        return try {
+            ByteArray(hex.length / 2) { i ->
+                hex.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+            }
+        } catch (_: NumberFormatException) {
+            null
+        }
+    }
+
+    private fun derivePbkdf2(
+        password: CharArray,
+        salt: ByteArray,
+        iterations: Int,
+        keyBits: Int,
+        jcaAlgorithm: String
+    ): ByteArray {
+        val spec = PBEKeySpec(password, salt, iterations, keyBits)
+        return try {
+            SecretKeyFactory.getInstance(jcaAlgorithm).generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+    }
 
     fun hashPassword(username: String, rawPassword: String): String {
-        val normalizedUser = username.trim().lowercase()
-        val input = "$SALT_PREFIX:$normalizedUser:$rawPassword"
-        val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
-        return bytes.joinToString("") { "%02x".format(it) }
+        val salt = ByteArray(SALT_BYTES).also { secureRandom.nextBytes(it) }
+        val chars = rawPassword.toCharArray()
+        val (algTag, derived) = try {
+            ALG_SHA256 to derivePbkdf2(chars, salt, PBKDF2_ITERATIONS, KEY_BITS, "PBKDF2WithHmacSHA256")
+        } catch (_: NoSuchAlgorithmException) {
+            ALG_SHA1 to derivePbkdf2(chars, salt, PBKDF2_ITERATIONS, KEY_BITS, "PBKDF2WithHmacSHA1")
+        }
+        return "$V3_PREFIX$$algTag$$PBKDF2_ITERATIONS$${salt.toHex()}$${derived.toHex()}"
     }
 
     fun hashPassword(rawPassword: String): String = hashPassword("", rawPassword)
 
     fun sha256Hex(payload: String): String {
         val bytes = MessageDigest.getInstance("SHA-256").digest(payload.toByteArray(Charsets.UTF_8))
-        return bytes.joinToString("") { "%02x".format(it) }
+        return bytes.toHex()
+    }
+
+    fun needsRehash(storedHash: String): Boolean = !storedHash.startsWith("$V3_PREFIX$")
+
+    fun constantTimeEquals(a: String, b: String): Boolean {
+        if (a.isEmpty() || b.isEmpty()) return false
+        return MessageDigest.isEqual(a.toByteArray(Charsets.UTF_8), b.toByteArray(Charsets.UTF_8))
     }
 
     fun verifyPassword(username: String, rawPassword: String, storedHash: String): Boolean {
         if (storedHash.isBlank() || rawPassword.isBlank()) return false
-        return hashPassword(username, rawPassword) == storedHash ||
-            hashPassword("", rawPassword) == storedHash
+        if (storedHash.startsWith("$V3_PREFIX$")) {
+            val parts = storedHash.split("$")
+            if (parts.size != 5) return false
+            val jcaAlg = when (parts[1]) {
+                ALG_SHA256 -> "PBKDF2WithHmacSHA256"
+                ALG_SHA1 -> "PBKDF2WithHmacSHA1"
+                else -> return false
+            }
+            val iterations = parts[2].toIntOrNull()?.takeIf { it > 0 } ?: return false
+            val salt = hexToBytes(parts[3]) ?: return false
+            val expected = hexToBytes(parts[4]) ?: return false
+            val derived = try {
+                derivePbkdf2(rawPassword.toCharArray(), salt, iterations, expected.size * 8, jcaAlg)
+            } catch (_: Exception) {
+                return false
+            }
+            return MessageDigest.isEqual(derived, expected)
+        }
+        // Fallback kompatibilitas hash v2 (SHA-256 hex) dengan perbandingan constant-time
+        val expectedBytes = hexToBytes(storedHash.trim().lowercase()) ?: return false
+        val normalizedUser = username.trim().lowercase()
+        val digestUser = MessageDigest.getInstance("SHA-256")
+            .digest("$LEGACY_V2_SALT_PREFIX:$normalizedUser:$rawPassword".toByteArray(Charsets.UTF_8))
+        val digestEmpty = MessageDigest.getInstance("SHA-256")
+            .digest("$LEGACY_V2_SALT_PREFIX::$rawPassword".toByteArray(Charsets.UTF_8))
+        return MessageDigest.isEqual(digestUser, expectedBytes) ||
+            MessageDigest.isEqual(digestEmpty, expectedBytes)
     }
 
-    fun verifyPassword(rawPassword: String, storedHash: String): Boolean {
-        if (storedHash.isBlank() || rawPassword.isBlank()) return false
-        return hashPassword("", rawPassword) == storedHash
-    }
+    fun verifyPassword(rawPassword: String, storedHash: String): Boolean =
+        verifyPassword("", rawPassword, storedHash)
 
     fun isStrongEnough(rawPassword: String): Boolean {
         if (rawPassword.length < 8) return false

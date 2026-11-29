@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +21,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -39,12 +41,14 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +78,7 @@ import com.example.ui.components.IxhAlertBanner
 import com.example.ui.components.IxhBlobMascot
 import com.example.ui.components.IxhCard
 import com.example.ui.components.IxhCircleIcon
+import com.example.ui.components.IxhDateHeaderBadge
 import com.example.ui.components.IxhEmptyStateCard
 import com.example.ui.components.IxhOrganicModuleBanner
 import com.example.ui.components.IxhOrganicWaveDivider
@@ -107,6 +113,7 @@ import com.example.ui.theme.IxhTextSecondary
 import com.example.ui.theme.IxhWhite
 import com.example.ui.theme.IxhYellow
 import com.example.ui.theme.IxhYellowLight
+import com.example.ui.theme.LocalIxhDesign
 import com.example.ui.viewmodel.AppScreenRoute
 import java.text.NumberFormat
 import java.util.Locale
@@ -160,6 +167,8 @@ fun CashMainTabScreen(
                 onProfileClick = { onNavigate(AppScreenRoute.PROFILE_MAIN) },
                 onRoleBadgeClick = onOpenRoleSwitcher
             )
+
+            IxhDateHeaderBadge()
 
             IxhOrganicModuleBanner(
                 eyebrowTag = "BUKU BESAR & TAGIHAN",
@@ -325,7 +334,7 @@ fun CashMainTabScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Tagihan Aktif • Kas Minggu ke-1 Nov",
+                                text = "Tagihan Aktif • Kas Kelas IX-H",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = IxhInk
@@ -557,18 +566,26 @@ fun CashMainTabScreen(
                         }.thenBy { it.absenNo }
                     )
 
-                    filteredStudents.forEach { student ->
-                        StudentBillRowItem(
-                            student = student,
-                            canVerify = !isSiswa,
-                            onClick = {
-                                if (!isSiswa) {
-                                    onOpenBillVerifyDetail(student)
-                                } else if (student.username == activeUser.username) {
-                                    onNavigate(AppScreenRoute.STUDENT_MY_BILLS)
-                                }
-                            }
+                    if (filteredStudents.isEmpty()) {
+                        IxhEmptyStateCard(
+                            title = "Tidak ada siswa di kategori ini.",
+                            subtitle = "Coba pilih filter 'Semua' untuk melihat seluruh daftar tagihan anggota kelas IX-H.",
+                            mascotState = BlobMascotState.IDLE
                         )
+                    } else {
+                        filteredStudents.forEach { student ->
+                            StudentBillRowItem(
+                                student = student,
+                                canVerify = !isSiswa,
+                                onClick = {
+                                    if (!isSiswa) {
+                                        onOpenBillVerifyDetail(student)
+                                    } else if (student.username == activeUser.username) {
+                                        onNavigate(AppScreenRoute.STUDENT_MY_BILLS)
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -598,13 +615,15 @@ fun CashMainTabScreen(
 
     // Bottom Sheet: Arti Status Tagihan (Storyboard 32B)
     if (showStatusInfoSheet) {
+        val design = LocalIxhDesign.current
         ModalBottomSheet(
             onDismissRequest = { showStatusInfoSheet = false },
-            containerColor = IxhWhite
+            containerColor = design.resolvedSurface
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -612,7 +631,7 @@ fun CashMainTabScreen(
                     text = "Arti Status Tagihan",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = design.resolvedInk
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IxhStatusChip(text = "Lunas", tone = ChipTone.GREEN)
@@ -620,7 +639,8 @@ fun CashMainTabScreen(
                     Text(
                         text = "Sudah dibayar & dikonfirmasi bendahara. Otomatis masuk ke Saldo Kas.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhInk
+                        color = design.resolvedInk,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -629,7 +649,8 @@ fun CashMainTabScreen(
                     Text(
                         text = "Tagihan periode ini masih berjalan (sebelum lewat jatuh tempo).",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhInk
+                        color = design.resolvedInk,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -638,7 +659,8 @@ fun CashMainTabScreen(
                     Text(
                         text = "Melewati batas jatuh tempo atau ada sisa tagihan minggu sebelumnya.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhInk
+                        color = design.resolvedInk,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -750,19 +772,24 @@ private fun StudentBillRowItem(
                     text = student.fullName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = IxhInk
+                    color = LocalIxhDesign.current.resolvedInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 val subtitle = when (student.billStatus) {
-                    BillPaymentStatus.LUNAS.name -> "${formatIdr(student.billAmount)} • Dibayar ${student.paidDate.ifEmpty { "3 Nov" }} (${student.paidMethod.ifEmpty { "Tunai" }})"
+                    BillPaymentStatus.LUNAS.name -> "${formatIdr(student.billAmount)} • Dibayar ${student.paidDate.ifEmpty { "Hari ini" }} (${student.paidMethod.ifEmpty { "Tunai" }})"
                     BillPaymentStatus.TUNGGAKAN.name -> "${formatIdr(student.billAmount)} (2 minggu) • WA Terkirim"
                     else -> "${formatIdr(student.billAmount)} • WA ${student.deliveryStatus}"
                 }
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (student.billStatus == BillPaymentStatus.TUNGGAKAN.name) IxhRed else IxhTextSecondary
+                    color = if (student.billStatus == BillPaymentStatus.TUNGGAKAN.name) LocalIxhDesign.current.resolvedErrorText else LocalIxhDesign.current.resolvedTextSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
             IxhStatusChip(text = chipText, tone = chipTone)
             if (canVerify) {
                 Spacer(modifier = Modifier.width(4.dp))
@@ -787,7 +814,7 @@ fun AddCashTransactionScreen(
     var amountText by remember { mutableStateOf("") }
     var titleText by remember { mutableStateOf("") }
     var dateText by remember { mutableStateOf("Hari ini") }
-    var hasProofAttached by remember { mutableStateOf(true) }
+    var hasProofAttached by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -795,10 +822,13 @@ fun AddCashTransactionScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         IxhSubScreenTopBar(title = "Catat Transaksi", onBack = onBack)
+
+        IxhDateHeaderBadge()
 
         IxhOrganicModuleBanner(
             eyebrowTag = "JURNAL KAS IX-H",
@@ -823,7 +853,8 @@ fun AddCashTransactionScreen(
             value = amountText,
             onValueChange = { amountText = it.filter { ch -> ch.isDigit() } },
             label = "Nominal (Rp)",
-            placeholder = "Contoh: 25000"
+            placeholder = "Contoh: 25000",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
 
         IxhStyledTextField(
@@ -861,7 +892,7 @@ fun AddCashTransactionScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (hasProofAttached) "Nota_Spidol_04Nov.jpg terlampir (Ketuk untuk lepas)" else "+ Unggah Foto Nota / Bukti",
+                    text = if (hasProofAttached) "Bukti nota siap dilampirkan (Ketuk untuk lepas)" else "+ Lampirkan Catatan Bukti Nota",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (hasProofAttached) IxhGreenText else IxhInk
@@ -894,6 +925,7 @@ fun AddCashTransactionScreen(
             },
             testTag = "save_transaction_button"
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -999,18 +1031,28 @@ fun CashTransactionDetailScreen(
 
 @Composable
 private fun DetailKeyValRow(label: String, value: String) {
+    val design = LocalIxhDesign.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodySmall, color = IxhTextSecondary)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = design.resolvedTextSecondary,
+            modifier = Modifier.padding(end = 12.dp)
+        )
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
-            color = IxhInk
+            color = design.resolvedInk,
+            modifier = Modifier.weight(1f, fill = false),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1046,6 +1088,8 @@ fun CashHistoryExportScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         IxhSubScreenTopBar(title = "Riwayat & Ekspor Kas", onBack = onBack)
+
+        IxhDateHeaderBadge()
 
         IxhCard(backgroundColor = IxhYellowLight, hasHardShadow = true) {
             Row(
@@ -1119,15 +1163,18 @@ fun CashHistoryExportScreen(
                 text = "Ekspor PDF",
                 icon = Icons.Outlined.Download,
                 onClick = { onExportToast("Laporan Kas Kelas IX-H (PDF) berhasil disiapkan") },
+                enabled = filtered.isNotEmpty(),
                 modifier = Modifier.weight(1f)
             )
             IxhPrimaryButton(
                 text = "Ekspor Excel",
                 icon = Icons.Outlined.Download,
                 onClick = { onExportToast("Laporan Kas Kelas IX-H (XLSX) berhasil disiapkan") },
+                enabled = filtered.isNotEmpty(),
                 modifier = Modifier.weight(1f)
             )
         }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1136,20 +1183,23 @@ fun CreateBillScreen(
     defaultAmount: Int = 6000,
     onContinueToPreview: () -> Unit,
     onSaveDraftOnly: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onPreviewWithData: ((billTitle: String, amount: Int, dueDate: String) -> Unit)? = null
 ) {
     var billName by remember { mutableStateOf("Kas Mingguan Kelas IX-H") }
     var amountText by remember { mutableStateOf(defaultAmount.toString()) }
     var dueDateText by remember { mutableStateOf("Jumat Minggu Ini") }
     var targetOption by remember { mutableIntStateOf(0) }
+    var formError by remember { mutableStateOf<String?>(null) }
 
-    val amountInt = amountText.toIntOrNull() ?: defaultAmount
+    val amountInt = amountText.toIntOrNull() ?: 0
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1171,13 +1221,14 @@ fun CreateBillScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IxhStyledTextField(
                 value = amountText,
-                onValueChange = { amountText = it.filter { c -> c.isDigit() } },
+                onValueChange = { amountText = it.filter { c -> c.isDigit() }; formError = null },
                 label = "Nominal / Siswa (Rp)",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
             IxhStyledTextField(
                 value = dueDateText,
-                onValueChange = { dueDateText = it },
+                onValueChange = { dueDateText = it; formError = null },
                 label = "Jatuh Tempo",
                 modifier = Modifier.weight(1f)
             )
@@ -1212,7 +1263,7 @@ fun CreateBillScreen(
                     )
                 }
                 Text(
-                    text = formatIdr(amountInt),
+                    text = formatIdr(if (amountInt > 0) amountInt else defaultAmount),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = IxhInk
@@ -1220,14 +1271,38 @@ fun CreateBillScreen(
             }
         }
 
+        formError?.let {
+            IxhAlertBanner(text = it, tone = ChipTone.RED)
+        }
+
         IxhPrimaryButton(
             text = "Lanjut ke Pratinjau WhatsApp →",
-            onClick = onContinueToPreview
+            onClick = {
+                if (billName.isBlank() || amountInt <= 0) {
+                    formError = "Nama periode dan nominal (> 0) wajib diisi."
+                } else {
+                    formError = null
+                    val finalDue = dueDateText.trim().ifBlank { "Jumat Minggu Ini" }
+                    if (onPreviewWithData != null) {
+                        onPreviewWithData(billName.trim(), amountInt, finalDue)
+                    } else {
+                        onContinueToPreview()
+                    }
+                }
+            }
         )
         IxhSecondaryButton(
             text = "Simpan Tanpa Kirim WA",
-            onClick = onSaveDraftOnly
+            onClick = {
+                if (billName.isBlank() || amountInt <= 0) {
+                    formError = "Nama periode dan nominal (> 0) wajib diisi."
+                } else {
+                    formError = null
+                    onSaveDraftOnly()
+                }
+            }
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1235,7 +1310,10 @@ fun CreateBillScreen(
 fun BillPreviewScheduleScreen(
     onSendAndCreate: () -> Unit,
     onNavigateProblematicNumbers: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    billTitle: String = "Kas Mingguan Kelas IX-H",
+    amount: Int = 6000,
+    dueDate: String = "minggu ini"
 ) {
     var scheduleMode by remember { mutableIntStateOf(0) }
 
@@ -1252,8 +1330,8 @@ fun BillPreviewScheduleScreen(
         IxhSculptedSectionHeader(title = "Pratinjau Pesan WhatsApp")
 
         IxhWaBubblePreview(
-            senderTitle = "IX-H Hub • Tagihan Kas",
-            messageBody = "Halo *{nama}*,\nTagihan *Kas Mingguan* sebesar *Rp6.000* jatuh tempo minggu ini.\n\nBayar ke Bendahara atau balas pesan ini dengan foto bukti transfer.\n\nBalas STOP untuk berhenti menerima pesan.",
+            senderTitle = "IX-H Hub • $billTitle",
+            messageBody = "Halo *{nama}*,\nTagihan *$billTitle* sebesar *${formatIdr(amount)}* jatuh tempo pada $dueDate.\n\nBayar ke Bendahara atau balas pesan ini dengan foto bukti transfer.\n\nBalas STOP untuk berhenti menerima pesan.",
             timeLabel = "08.00"
         )
 
@@ -1299,6 +1377,7 @@ fun BillPreviewScheduleScreen(
             text = "Buat Tagihan & Catat Antrean WA",
             onClick = onSendAndCreate
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1386,19 +1465,24 @@ fun BillDeliveryStatusScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "${u.absenNo}. ${u.fullName}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = IxhInk
+                                color = LocalIxhDesign.current.resolvedInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = u.phoneWa.ifBlank { "Nomor WA belum diisi" },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IxhTextSecondary
+                                color = LocalIxhDesign.current.resolvedTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         IxhStatusChip(text = badge, tone = tone)
                     }
                 }
@@ -1409,6 +1493,7 @@ fun BillDeliveryStatusScreen(
             IxhPrimaryButton(
                 text = "Kirim Ulang yang Gagal",
                 onClick = onRetryFailed,
+                enabled = failedCount > 0,
                 modifier = Modifier.weight(1f)
             )
             IxhSecondaryButton(
@@ -1417,6 +1502,7 @@ fun BillDeliveryStatusScreen(
                 modifier = Modifier.weight(1f)
             )
         }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1453,8 +1539,44 @@ fun BillVerifyDetailScreen(
         var selectedMethodIndex by remember { mutableIntStateOf(0) } // 0=Tunai, 1=Transfer, 2=QRIS
         val methods = listOf("Tunai", "Transfer", "QRIS")
         var noteText by remember { mutableStateOf("Dibayar langsung ke Bendahara di kelas") }
+        var showConfirmMarkPaid by remember { mutableStateOf(false) }
         val isAlreadyPaid = target.billStatus == BillPaymentStatus.LUNAS.name
         val nominal = if (target.billAmount > 0) target.billAmount else 6000
+
+        if (showConfirmMarkPaid) {
+            AlertDialog(
+                onDismissRequest = { showConfirmMarkPaid = false },
+                containerColor = LocalIxhDesign.current.resolvedSurface,
+                title = {
+                    Text(
+                        text = "Konfirmasi Pelunasan Kas",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = LocalIxhDesign.current.resolvedInk
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Tandai tagihan ${target.fullName} sebesar ${formatIdr(nominal)} sebagai LUNAS via ${methods[selectedMethodIndex]}? Tindakan ini otomatis mencatat kas masuk.",
+                        color = LocalIxhDesign.current.resolvedTextSecondary
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showConfirmMarkPaid = false
+                            onMarkPaid(target, methods[selectedMethodIndex], noteText)
+                        }
+                    ) {
+                        Text("Ya, Tandai Lunas", fontWeight = FontWeight.ExtraBold, color = LocalIxhDesign.current.resolvedSuccessText)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showConfirmMarkPaid = false }) {
+                        Text("Batal", color = LocalIxhDesign.current.resolvedTextSecondary)
+                    }
+                }
+            )
+        }
 
         IxhCard(
             backgroundColor = if (isAlreadyPaid) IxhGreenBg else IxhYellowLight,
@@ -1466,19 +1588,24 @@ fun BillVerifyDetailScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = target.fullName,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhInk
+                        color = IxhInk,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "No. Absen ${"%02d".format(target.absenNo)} • ${target.phoneWa.ifBlank { "Tanpa WA" }}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhTextSecondary
+                        color = IxhTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 IxhStatusChip(
                     text = if (isAlreadyPaid) "Lunas" else target.billStatus,
                     tone = if (isAlreadyPaid) ChipTone.GREEN else if (target.billStatus == BillPaymentStatus.TUNGGAKAN.name) ChipTone.RED else ChipTone.YELLOW
@@ -1538,9 +1665,7 @@ fun BillVerifyDetailScreen(
 
             IxhPrimaryButton(
                 text = "✓ Tandai Lunas (${formatIdr(nominal)})",
-                onClick = {
-                    onMarkPaid(target, methods[selectedMethodIndex], noteText)
-                },
+                onClick = { showConfirmMarkPaid = true },
                 testTag = "mark_bill_paid_button"
             )
 
@@ -1554,6 +1679,7 @@ fun BillVerifyDetailScreen(
                 tone = ChipTone.GREEN
             )
         }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 

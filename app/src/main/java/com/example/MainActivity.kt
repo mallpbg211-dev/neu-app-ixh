@@ -12,21 +12,31 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -34,8 +44,9 @@ import com.example.data.local.BillPaymentStatus
 import com.example.data.local.UserEntity
 import com.example.data.local.UserRole
 import com.example.data.local.WaNumberStatus
-import com.example.ui.components.IxhBottomNavigationBar
+import com.example.ui.components.LiquidBottomTabs
 import com.example.ui.components.MainNavTab
+import com.example.ui.components.ixhOrganicScreenBackdrop
 import com.example.ui.components.neubrutalShadow
 import com.example.ui.screens.AcademicCalendarScreen
 import com.example.ui.screens.ActivityLogDetailScreen
@@ -103,9 +114,13 @@ import com.example.ui.screens.UserProblematicNumbersScreen
 import com.example.ui.theme.IxhCream
 import com.example.ui.theme.IxhInk
 import com.example.ui.theme.IxhYellow
+import com.example.ui.theme.LocalIxhDesign
+import com.example.ui.theme.LocalLayerBackdrop
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.AppScreenRoute
 import com.example.ui.viewmodel.IxHubViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -169,6 +184,16 @@ fun IxHubRootApp(vm: IxHubViewModel) {
     val visualTheme by vm.visualTheme.collectAsState()
     val darkTheme by vm.darkTheme.collectAsState()
     val lowRamSolidMode by vm.lowRamSolidMode.collectAsState()
+    val notifTugasEnabled by vm.notifTugasEnabled.collectAsState()
+    val notifJadwalEnabled by vm.notifJadwalEnabled.collectAsState()
+    val notifKasEnabled by vm.notifKasEnabled.collectAsState()
+    val notifPengumumanEnabled by vm.notifPengumumanEnabled.collectAsState()
+    val design = LocalIxhDesign.current
+    var draftBillTitle by remember { mutableStateOf("Kas Mingguan Kelas IX-H") }
+    var draftBillAmount by remember(classSettings.defaultWeeklyKas) {
+        mutableIntStateOf(classSettings.defaultWeeklyKas)
+    }
+    var draftBillDueDate by remember { mutableStateOf("Jumat Minggu Ini") }
 
     val activeUser = users.firstOrNull { it.username.equals(activeUsername, ignoreCase = true) }
         ?: activeSessionUser
@@ -201,25 +226,36 @@ fun IxHubRootApp(vm: IxHubViewModel) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = IxhCream,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = {
-            if (currentRoute == AppScreenRoute.MAIN_SHELL) {
-                IxhBottomNavigationBar(
-                    currentTab = currentTab,
-                    onTabSelected = { vm.selectMainTab(it) }
-                )
-            }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (currentRoute) {
+    val backdrop = rememberLayerBackdrop()
+
+    CompositionLocalProvider(LocalLayerBackdrop provides backdrop) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .ixhOrganicScreenBackdrop()
+                    .layerBackdrop(backdrop)
+            ) {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = Color.Transparent,
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    bottomBar = {
+                        if (currentRoute == AppScreenRoute.MAIN_SHELL) {
+                            Spacer(
+                                modifier = Modifier
+                                    .windowInsetsPadding(WindowInsets.navigationBars)
+                                    .height(74.dp)
+                            )
+                        }
+                    }
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        when (currentRoute) {
                 AppScreenRoute.SPLASH -> {
                     SplashScreen(
                         onFinished = { vm.refreshStartupRoute() }
@@ -246,20 +282,21 @@ fun IxHubRootApp(vm: IxHubViewModel) {
 
                 AppScreenRoute.LOGIN -> {
                     LoginScreen(
-                        onLoginSuccess = { uname ->
-                            vm.switchPersona(uname)
+                        onLoginSuccess = {
                             vm.navigateRoot(AppScreenRoute.MAIN_SHELL)
                         },
                         onForgotPassword = { vm.navigateTo(AppScreenRoute.FORGOT_PASSWORD) },
                         onLockedAccount = { vm.navigateTo(AppScreenRoute.LOCKED_ACCOUNT) },
-                        onStartOnboarding = { uname ->
-                            vm.switchPersona(uname)
+                        onStartOnboarding = {
                             vm.navigateTo(AppScreenRoute.ONBOARDING_FLOW)
                         },
                         onNavigateFirstRunSetup = if (!hasAdminAccount) {
                             { vm.navigateRoot(AppScreenRoute.FIRST_RUN_ADMIN_SETUP) }
                         } else null,
-                        registeredUsers = users
+                        registeredUsers = users,
+                        onAuthenticateCredentials = { uname, rawPassword ->
+                            vm.authenticateAndLoginSuspend(uname, rawPassword)
+                        }
                     )
                 }
 
@@ -288,6 +325,16 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                         onFinishOnboarding = {
                             vm.navigateRoot(AppScreenRoute.MAIN_SHELL)
                             vm.offerTour()
+                        },
+                        onSaveOnboardingData = { newPass, waConsent ->
+                            vm.completeFirstLoginOnboarding(newPass, waConsent) { res ->
+                                res.onSuccess {
+                                    vm.navigateRoot(AppScreenRoute.MAIN_SHELL)
+                                    vm.offerTour()
+                                }.onFailure { err ->
+                                    vm.showToast(err.message ?: "Gagal menyimpan aktivasi akun")
+                                }
+                            }
                         }
                     )
                 }
@@ -464,19 +511,28 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                             vm.showToast("Periode tagihan baru berhasil disimpan tanpa kirim WA")
                             vm.navigateBack()
                         },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        onPreviewWithData = { billTitle, amount, dueDate ->
+                            draftBillTitle = billTitle
+                            draftBillAmount = amount
+                            draftBillDueDate = dueDate
+                            vm.navigateTo(AppScreenRoute.BILLS_PREVIEW_SCHEDULE)
+                        }
                     )
                 }
 
                 AppScreenRoute.BILLS_PREVIEW_SCHEDULE -> {
                     BillPreviewScheduleScreen(
                         onSendAndCreate = {
-                            vm.dispatchBotMessage("Kas Mingguan Kelas IX-H", "Tagihan", users.size)
+                            vm.dispatchBotMessage(draftBillTitle, "Tagihan", users.size)
                         },
                         onNavigateProblematicNumbers = {
                             vm.navigateTo(AppScreenRoute.USER_PROBLEMATIC_NUMBERS)
                         },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        billTitle = draftBillTitle,
+                        amount = draftBillAmount,
+                        dueDate = draftBillDueDate
                     )
                 }
 
@@ -530,6 +586,10 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                     ScheduleDetailScreen(
                         schedule = selectedScheduleItem,
                         onOpenNightReminder = { vm.navigateTo(AppScreenRoute.SCHEDULE_NIGHT_REMINDER) },
+                        onToggleReminder = { item, enabled -> vm.toggleScheduleReminder(item, enabled) },
+                        onDeleteSchedule = if (vm.canCurrentUserManageClass()) {
+                            { scheduleId -> vm.deleteScheduleItem(scheduleId) }
+                        } else null,
                         onBack = { vm.navigateBack() }
                     )
                 }
@@ -636,7 +696,14 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                 AppScreenRoute.NOTIFICATION_SETTINGS -> {
                     NotificationSettingsScreen(
                         onSaveToast = { vm.showToast(it) },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        initialTugas = notifTugasEnabled,
+                        initialJadwal = notifJadwalEnabled,
+                        initialKas = notifKasEnabled,
+                        initialPengumuman = notifPengumumanEnabled,
+                        onSavePreferences = { tugas, jadwal, kas, pengumuman ->
+                            vm.saveNotificationPreferences(tugas, jadwal, kas, pengumuman)
+                        }
                     )
                 }
 
@@ -686,7 +753,8 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                         onNavigateReconnect = { vm.navigateTo(AppScreenRoute.BOT_RECONNECT_QR_PAIRING) },
                         onNavigateFailureLogs = { vm.navigateTo(AppScreenRoute.BOT_FAILURE_LOGS) },
                         onNavigateProblematicNumbers = { vm.navigateTo(AppScreenRoute.USER_PROBLEMATIC_NUMBERS) },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        onToggleAutoPause = { vm.updateBotAutoPause(it) }
                     )
                 }
 
@@ -823,7 +891,8 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                         onSwitchPersona = { vm.switchPersona(it) },
                         onNavigate = { vm.navigateTo(it) },
                         onStartTourAgain = { vm.startTour() },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        onLogout = { vm.logoutSession() }
                     )
                 }
 
@@ -831,14 +900,7 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                     ProfileEditScreen(
                         activeUser = activeUser,
                         onSaveProfile = { newName, newPhone ->
-                            vm.saveNewOrEditedUser(
-                                activeUser,
-                                newName,
-                                activeUser.username,
-                                activeUser.role,
-                                newPhone,
-                                true
-                            )
+                            vm.updateOwnProfile(newName, newPhone)
                         },
                         onBack = { vm.navigateBack() }
                     )
@@ -859,7 +921,16 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                 AppScreenRoute.SETTINGS_SECURITY -> {
                     SettingsSecurityScreen(
                         onSavePasswordToast = { vm.showToast(it) },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        onChangePassword = { oldPass, newPass, onError ->
+                            vm.changeCurrentUserPassword(oldPass, newPass) { res ->
+                                res.onSuccess {
+                                    vm.navigateBack()
+                                }.onFailure { err ->
+                                    onError(err.message ?: "Gagal memperbarui password")
+                                }
+                            }
+                        }
                     )
                 }
 
@@ -870,7 +941,8 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                         onSaveVpsConfig = { url, key -> vm.updateVpsConfig(url, key) },
                         onSyncNow = { vm.testAndSyncVpsNow() },
                         onClearSyncedQueue = { vm.clearSyncedQueueItems() },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        activeUserRole = activeUser.role
                     )
                 }
 
@@ -922,10 +994,16 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .neubrutalShadow(cornerRadius = 14.dp, offsetX = 2.6.dp, offsetY = 3.5.dp)
+                        .neubrutalShadow(
+                            enabled = !design.isGlass,
+                            cornerRadius = 14.dp,
+                            offsetX = 2.6.dp,
+                            offsetY = 3.5.dp,
+                            shadowColor = design.resolvedShadowColor
+                        )
                         .clip(toastShape)
                         .background(IxhYellow)
-                        .border(2.4.dp, IxhInk, toastShape)
+                        .border(2.4.dp, design.resolvedOutline, toastShape)
                         .clickable { vm.dismissToast() }
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
@@ -936,6 +1014,17 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                         color = IxhInk
                     )
                 }
+            }
+        }
+        }
+    }
+
+            if (currentRoute == AppScreenRoute.MAIN_SHELL) {
+                LiquidBottomTabs(
+                    currentTab = currentTab,
+                    onTabSelected = { vm.selectMainTab(it) },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
         }
     }

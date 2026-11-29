@@ -3,9 +3,12 @@ package com.example.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,16 +27,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.AssignmentEntity
@@ -90,6 +98,7 @@ import com.example.ui.theme.IxhTextSecondary
 import com.example.ui.theme.IxhWhite
 import com.example.ui.theme.IxhYellow
 import com.example.ui.theme.IxhYellowLight
+import com.example.ui.theme.LocalIxhDesign
 import com.example.ui.viewmodel.AppScreenRoute
 
 // =========================================================================
@@ -124,6 +133,7 @@ fun ScheduleMainTabScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -444,6 +454,7 @@ fun ScheduleFormScreen(
     onSave: (dayCode: String, startTime: String, endTime: String, subject: String, teacher: String, room: String, notes: String, isBreak: Boolean) -> Unit,
     onBack: () -> Unit
 ) {
+    val design = LocalIxhDesign.current
     val days = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab")
     var selectedDay by remember { mutableStateOf(defaultDayCode.ifBlank { "Sen" }) }
     var startTime by remember { mutableStateOf("07.00") }
@@ -453,11 +464,13 @@ fun ScheduleFormScreen(
     var room by remember { mutableStateOf("Ruang IX-H") }
     var notes by remember { mutableStateOf("") }
     var isBreak by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -472,13 +485,17 @@ fun ScheduleFormScreen(
         )
 
         IxhSculptedSectionHeader(title = "Pilih Hari Sekolah")
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             days.forEach { d ->
                 IxhSculptedFilterChip(
                     label = d,
                     selected = selectedDay == d,
-                    onClick = { selectedDay = d },
-                    modifier = Modifier.weight(1f)
+                    onClick = { selectedDay = d }
                 )
             }
         }
@@ -500,7 +517,10 @@ fun ScheduleFormScreen(
 
         IxhStyledTextField(
             value = subject,
-            onValueChange = { subject = it },
+            onValueChange = {
+                subject = it
+                errorMsg = null
+            },
             label = "Mata Pelajaran",
             placeholder = "Contoh: Matematika",
             testTag = "schedule_subject_input"
@@ -533,19 +553,29 @@ fun ScheduleFormScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Tandai sebagai Jam Istirahat", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = IxhInk)
+                Text("Tandai sebagai Jam Istirahat", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = design.resolvedInk)
                 IxhNeubrutalToggle(checked = isBreak, onCheckedChange = { isBreak = it })
             }
+        }
+
+        if (errorMsg != null) {
+            IxhAlertBanner(text = errorMsg!!, tone = ChipTone.RED)
         }
 
         IxhPrimaryButton(
             text = "Simpan Jadwal",
             onClick = {
-                val finalSubject = subject.ifBlank { if (isBreak) "Istirahat" else "Mata Pelajaran" }
-                onSave(selectedDay, startTime, endTime, finalSubject, teacher.ifBlank { "Guru Mapel" }, room.ifBlank { "Ruang IX-H" }, notes, isBreak)
+                val cleanSubj = subject.trim()
+                if (!isBreak && cleanSubj.isBlank()) {
+                    errorMsg = "Nama mata pelajaran wajib diisi (atau aktifkan Jam Istirahat)."
+                    return@IxhPrimaryButton
+                }
+                val finalSubject = cleanSubj.ifBlank { "Istirahat" }
+                onSave(selectedDay, startTime.trim(), endTime.trim(), finalSubject, teacher.trim().ifBlank { "-" }, room.trim().ifBlank { "Ruang IX-H" }, notes.trim(), isBreak)
             },
             testTag = "save_schedule_button"
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -553,13 +583,19 @@ fun ScheduleFormScreen(
 fun ScheduleDetailScreen(
     schedule: ScheduleEntity?,
     onOpenNightReminder: () -> Unit,
+    onToggleReminder: (ScheduleEntity, Boolean) -> Unit = { _, _ -> },
+    onDeleteSchedule: ((Int) -> Unit)? = null,
     onBack: () -> Unit
 ) {
+    val design = LocalIxhDesign.current
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -572,7 +608,7 @@ fun ScheduleDetailScreen(
                 mascotState = BlobMascotState.IDLE
             )
         } else {
-            var reminderOn by remember(schedule.id) { mutableStateOf(schedule.reminderEnabled) }
+            var reminderOn by remember(schedule.id, schedule.reminderEnabled) { mutableStateOf(schedule.reminderEnabled) }
 
             IxhCard(
                 backgroundColor = IxhYellow,
@@ -598,13 +634,13 @@ fun ScheduleDetailScreen(
                 Text(
                     text = "CATATAN & PERLENGKAPAN",
                     style = MaterialTheme.typography.labelSmall,
-                    color = IxhTextSecondary
+                    color = design.resolvedTextSecondary
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = schedule.notes.ifBlank { "Siapkan buku paket dan buku catatan pelajaran ${schedule.subject}." },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = IxhInk
+                    color = design.resolvedInk
                 )
             }
 
@@ -619,17 +655,20 @@ fun ScheduleDetailScreen(
                             text = "Ingatkan Malam Sebelumnya",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = IxhInk
+                            color = design.resolvedInk
                         )
                         Text(
                             text = "Notifikasi pukul ${schedule.reminderTime}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = IxhTextSecondary
+                            color = design.resolvedTextSecondary
                         )
                     }
                     IxhNeubrutalToggle(
                         checked = reminderOn,
-                        onCheckedChange = { reminderOn = it }
+                        onCheckedChange = {
+                            reminderOn = it
+                            onToggleReminder(schedule, it)
+                        }
                     )
                 }
             }
@@ -638,7 +677,39 @@ fun ScheduleDetailScreen(
                 text = "Atur Jam Pengingat Malam (${schedule.reminderTime})",
                 onClick = onOpenNightReminder
             )
+
+            if (onDeleteSchedule != null) {
+                IxhSecondaryButton(
+                    text = "Hapus Slot Jadwal",
+                    icon = Icons.Outlined.DeleteOutline,
+                    isDanger = true,
+                    onClick = { showDeleteConfirm = true }
+                )
+            }
         }
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    if (showDeleteConfirm && schedule != null && onDeleteSchedule != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            containerColor = design.resolvedSurface,
+            title = { Text("Hapus Jadwal?", fontWeight = FontWeight.ExtraBold, color = design.resolvedInk) },
+            text = { Text("Slot pelajaran '${schedule.subject}' (${schedule.dayCode}) akan dihapus dari jadwal kelas.", color = design.resolvedInk) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirm = false
+                    onDeleteSchedule(schedule.id)
+                }) {
+                    Text("Ya, Hapus", color = IxhRed, fontWeight = FontWeight.ExtraBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("Batal", color = design.resolvedInk)
+                }
+            }
+        )
     }
 }
 
@@ -657,6 +728,7 @@ fun ScheduleNightReminderScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -743,6 +815,7 @@ fun AcademicCalendarScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1024,8 +1097,12 @@ fun TasksMainTabScreen(
                                 text = "${task.subject} • ${task.teacher}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = IxhTextSecondary
+                                color = LocalIxhDesign.current.resolvedTextSecondary,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             IxhStatusChip(text = badgeLabel, tone = badgeTone)
                         }
                         Spacer(modifier = Modifier.height(4.dp))
@@ -1047,13 +1124,19 @@ fun TasksMainTabScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = IxhTextSecondary
                             )
-                            Text(
-                                text = if (task.isCompleted) "Buka Kembali" else "✓ Tandai Selesai",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (task.isCompleted) IxhTextSecondary else IxhGreenText,
-                                modifier = Modifier.clickable { onToggleComplete(task) }
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onToggleComplete(task) }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = if (task.isCompleted) "Buka Kembali" else "✓ Tandai Selesai",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (task.isCompleted) LocalIxhDesign.current.resolvedTextSecondary else LocalIxhDesign.current.resolvedSuccessText
+                                )
+                            }
                         }
                     }
                 }
@@ -1170,6 +1253,7 @@ fun TaskDetailScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1189,11 +1273,17 @@ fun TaskDetailScreen(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IxhStatusChip(text = assignment.subject, tone = ChipTone.OUTLINE_YELLOW)
                     IxhStatusChip(
-                        text = if (assignment.isCompleted) "Selesai ✓" else "Tenggat ${assignment.daysRemaining} hari lagi",
+                        text = assignment.subject,
+                        tone = ChipTone.OUTLINE_YELLOW,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    IxhStatusChip(
+                        text = if (assignment.isCompleted) "Selesai ✓" else "Tenggat ${assignment.daysRemaining} hari",
                         tone = if (assignment.isCompleted) ChipTone.GREEN else if (assignment.daysRemaining <= 1) ChipTone.RED else ChipTone.YELLOW
                     )
                 }
@@ -1287,11 +1377,13 @@ fun TaskFormScreen(
     var description by remember { mutableStateOf("") }
     var reminderOn by remember { mutableStateOf(true) }
 
+    var taskErrorMsg by remember { mutableStateOf<String?>(null) }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1337,7 +1429,7 @@ fun TaskFormScreen(
 
         IxhSculptedSectionHeader(title = "Tingkat Mendesak (Garis Warna)")
         IxhSegmentedTabs(
-            tabs = listOf("≤1 Hari (Merah)", "2-3 Hari (Kuning)", "≥4 Hari (Biru)"),
+            tabs = listOf("≤1 Hari", "2–3 Hari", "≥4 Hari"),
             selectedIndex = when {
                 daysRemaining <= 1 -> 0
                 daysRemaining in 2..3 -> 1
@@ -1383,16 +1475,28 @@ fun TaskFormScreen(
             }
         }
 
+        taskErrorMsg?.let {
+            IxhAlertBanner(
+                text = it,
+                tone = ChipTone.RED
+            )
+        }
         IxhPrimaryButton(
             text = "Simpan Tugas",
             onClick = {
-                val finalSubj = subject.ifBlank { "Mata Pelajaran" }
-                val finalTeacher = teacher.ifBlank { "Guru Mapel" }
-                val finalTitle = title.ifBlank { "Tugas $finalSubj — Latihan Mandiri" }
-                val finalDesc = description.ifBlank { "Kerjakan tepat waktu dan kumpulkan sesuai instruksi guru." }
-                onSave(finalTitle, finalSubj, finalTeacher, deadlineLabel, daysRemaining, finalDesc, reminderOn)
+                if (subject.isBlank() || title.isBlank()) {
+                    taskErrorMsg = "Mata pelajaran dan judul tugas wajib diisi."
+                } else {
+                    taskErrorMsg = null
+                    val finalSubj = subject.trim()
+                    val finalTeacher = teacher.trim().ifBlank { "Guru Mapel" }
+                    val finalTitle = title.trim()
+                    val finalDesc = description.trim().ifBlank { "Kerjakan tepat waktu dan kumpulkan sesuai instruksi guru." }
+                    onSave(finalTitle, finalSubj, finalTeacher, deadlineLabel, daysRemaining, finalDesc, reminderOn)
+                }
             },
             testTag = "save_task_button"
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }

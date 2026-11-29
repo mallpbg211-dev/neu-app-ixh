@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,9 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +46,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -73,6 +80,8 @@ import com.example.ui.theme.IxhSecondaryYellow
 import com.example.ui.theme.IxhSurfacePrimary
 import com.example.ui.theme.IxhTextSecondary
 import com.example.ui.theme.LocalIxhDesign
+import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.VisualThemeStyle
 
 data class BlobExpressionSpec(
     val expression: BlobExpression,
@@ -175,6 +184,8 @@ fun BlobMascotPreviewScreen(
         modifier = modifier
             .fillMaxSize()
             .ixhBrandGradientBackground(isHeroCard = false)
+            .navigationBarsPadding()
+            .imePadding()
             .testTag("blob_mascot_preview_list"),
         contentPadding = PaddingValues(
             horizontal = tokens.spacing.space16,
@@ -344,18 +355,22 @@ private fun BlobPreviewTopHeaderCard(
                     if (onOpenDesignSystemPreview != null) {
                         Box(
                             modifier = Modifier
+                                .heightIn(min = 42.dp)
                                 .clip(CircleShape)
-                                .background(IxhSurfacePrimary)
-                                .border(1.5.dp, IxhCharcoal, CircleShape)
+                                .background(tokens.resolvedSurface)
+                                .border(1.5.dp, tokens.resolvedOutline, CircleShape)
                                 .clickable(onClick = onOpenDesignSystemPreview)
-                                .padding(horizontal = 11.dp, vertical = 5.dp)
-                                .testTag("switch_to_ds_stage1")
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .testTag("switch_to_ds_stage1"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Tahap 1 (DS)",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = IxhCharcoal
+                                color = tokens.resolvedInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -364,8 +379,8 @@ private fun BlobPreviewTopHeaderCard(
                             icon = Icons.Outlined.Close,
                             contentDescription = "Tutup Preview Blob",
                             onClick = onClosePreview,
-                            containerColor = IxhBackgroundCream,
-                            size = 34.dp,
+                            containerColor = tokens.resolvedBackground,
+                            size = 40.dp,
                             testTag = "close_blob_preview"
                         )
                     }
@@ -389,13 +404,13 @@ private fun BlobHeroInteractiveStageCard(
         modifier = Modifier
             .fillMaxWidth()
             .ixhTactileShadow(
-                level = IxhElevationLevel.LOW,
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
                 cornerRadius = tokens.radius.extraLarge,
-                shadowColor = IxhCharcoal.copy(alpha = 0.18f)
+                shadowColor = tokens.resolvedShadowColor.copy(alpha = 0.18f)
             )
             .clip(shape)
             .ixhBrandGradientBackground(isHeroCard = true)
-            .border(tokens.border.thick, IxhCharcoal, shape)
+            .border(tokens.border.thick, tokens.resolvedOutline, shape)
             .padding(tokens.spacing.space16),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -407,40 +422,44 @@ private fun BlobHeroInteractiveStageCard(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(IxhSurfacePrimary.copy(alpha = 0.90f))
-                    .border(1.5.dp, IxhCharcoal, CircleShape)
+                    .background(tokens.resolvedSurface.copy(alpha = 0.90f))
+                    .border(1.5.dp, tokens.resolvedOutline, CircleShape)
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = "3D-Glossy Canonical Mascot",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = IxhCharcoal
+                    color = tokens.resolvedInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(IxhPrimaryYellow)
-                    .border(1.5.dp, IxhCharcoal, CircleShape)
+                    .border(1.5.dp, tokens.resolvedOutline, CircleShape)
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = activeSpec.displayTitle,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhCharcoal
+                    color = IxhCharcoal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Main 3D-Glossy Animated Hero Blob
+        // Main 3D-Glossy Animated Hero Blob (extra headroom for EXCITED jump)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(148.dp),
+                .height(162.dp),
             contentAlignment = Alignment.Center
         ) {
             // Soft warm radial glow behind the Hero 3D Blob
@@ -451,7 +470,7 @@ private fun BlobHeroInteractiveStageCard(
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                IxhSurfacePrimary.copy(alpha = 0.72f),
+                                tokens.resolvedSurface.copy(alpha = 0.72f),
                                 IxhSecondaryYellow.copy(alpha = 0.25f),
                                 Color.Transparent
                             )
@@ -460,7 +479,7 @@ private fun BlobHeroInteractiveStageCard(
             )
             IxhBlobMascot(
                 expression = activeSpec.expression,
-                size = 136.dp,
+                size = 134.dp,
                 animateBounce = activeSpec.expression == BlobExpression.SMILE ||
                     activeSpec.expression == BlobExpression.EXCITED,
                 animationTriggerKey = animationTriggerKey,
@@ -473,14 +492,14 @@ private fun BlobHeroInteractiveStageCard(
             style = MaterialTheme.typography.titleMedium,
             fontSize = 13.5.sp,
             fontWeight = FontWeight.Bold,
-            color = IxhCharcoal,
+            color = tokens.resolvedInk,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = activeSpec.usageContext,
             style = MaterialTheme.typography.bodySmall,
-            color = IxhTextSecondary,
+            color = tokens.resolvedTextSecondary,
             textAlign = TextAlign.Center
         )
 
@@ -524,13 +543,13 @@ private fun BlobTenExpressionsPosterSection(
         modifier = Modifier
             .fillMaxWidth()
             .ixhTactileShadow(
-                level = IxhElevationLevel.LOW,
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
                 cornerRadius = tokens.radius.extraLarge,
-                shadowColor = IxhCharcoal.copy(alpha = 0.14f)
+                shadowColor = tokens.resolvedShadowColor.copy(alpha = 0.14f)
             )
             .clip(outerShape)
-            .background(IxhBackgroundCream.copy(alpha = 0.94f), outerShape)
-            .border(tokens.border.regular, IxhCharcoal.copy(alpha = 0.75f), outerShape)
+            .background(tokens.resolvedBackground, outerShape)
+            .border(tokens.border.regular, tokens.resolvedOutline.copy(alpha = 0.75f), outerShape)
             .padding(tokens.spacing.space16)
     ) {
         Row(
@@ -538,12 +557,16 @@ private fun BlobTenExpressionsPosterSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IxhSectionPillHeader(title = "10 Ekspresi 3D-Glossy")
+            Box(modifier = Modifier.weight(1f)) {
+                IxhSectionPillHeader(title = "10 Ekspresi 3D-Glossy")
+            }
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Ketuk kartu untuk animasi",
+                text = "Ketuk untuk animasi",
                 style = MaterialTheme.typography.labelMedium,
-                color = IxhTextSecondary,
-                maxLines = 1
+                color = tokens.resolvedTextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
@@ -588,26 +611,26 @@ private fun BlobExpressionPosterTile(
     Column(
         modifier = modifier
             .ixhTactileShadow(
-                level = if (isSelected) IxhElevationLevel.MEDIUM else IxhElevationLevel.LOW,
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else if (isSelected) IxhElevationLevel.MEDIUM else IxhElevationLevel.LOW,
                 cornerRadius = tokens.radius.large,
-                shadowColor = IxhCharcoal.copy(alpha = if (isSelected) 0.24f else 0.12f)
+                shadowColor = tokens.resolvedShadowColor.copy(alpha = if (isSelected) 0.24f else 0.12f)
             )
             .clip(cardShape)
             .background(
                 brush = if (isSelected) {
                     Brush.verticalGradient(
-                        listOf(IxhLightYellow, IxhSurfacePrimary)
+                        listOf(tokens.resolvedYellowSoft, tokens.resolvedSurface)
                     )
                 } else {
                     Brush.verticalGradient(
-                        listOf(IxhSurfacePrimary, IxhBackgroundCream)
+                        listOf(tokens.resolvedSurface, tokens.resolvedBackground)
                     )
                 },
                 shape = cardShape
             )
             .border(
                 width = if (isSelected) tokens.border.thick else tokens.border.regular,
-                color = if (isSelected) IxhCharcoal else IxhCharcoal.copy(alpha = 0.45f),
+                color = if (isSelected) tokens.resolvedOutline else tokens.resolvedOutline.copy(alpha = 0.45f),
                 shape = cardShape
             )
             .clickable(onClick = onClick)
@@ -640,10 +663,10 @@ private fun BlobExpressionPosterTile(
                 .fillMaxWidth()
                 .clip(pillShape)
                 .background(
-                    if (isSelected) IxhPrimaryYellow else IxhBackgroundCream,
+                    if (isSelected) IxhPrimaryYellow else tokens.resolvedBackground,
                     pillShape
                 )
-                .border(1.5.dp, IxhCharcoal, pillShape)
+                .border(1.5.dp, tokens.resolvedOutline, pillShape)
                 .padding(horizontal = 10.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -652,8 +675,9 @@ private fun BlobExpressionPosterTile(
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = IxhCharcoal,
-                maxLines = 1
+                color = if (isSelected) IxhCharcoal else tokens.resolvedInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -676,13 +700,13 @@ private fun BlobPasswordInteractionCard(
         modifier = Modifier
             .fillMaxWidth()
             .ixhTactileShadow(
-                level = IxhElevationLevel.LOW,
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
                 cornerRadius = tokens.radius.extraLarge,
-                shadowColor = IxhCharcoal.copy(alpha = 0.14f)
+                shadowColor = tokens.resolvedShadowColor.copy(alpha = 0.14f)
             )
             .clip(cardShape)
-            .background(IxhBackgroundCream, cardShape)
-            .border(tokens.border.regular, IxhCharcoal.copy(alpha = 0.75f), cardShape)
+            .background(tokens.resolvedBackground, cardShape)
+            .border(tokens.border.regular, tokens.resolvedOutline.copy(alpha = 0.75f), cardShape)
             .padding(tokens.spacing.space16)
     ) {
         IxhSectionPillHeader(title = "Simulasi Interaksi Password & Input")
@@ -692,8 +716,8 @@ private fun BlobPasswordInteractionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(tokens.radius.large))
-                .background(IxhSurfacePrimary)
-                .border(1.5.dp, IxhCharcoal, RoundedCornerShape(tokens.radius.large))
+                .background(tokens.resolvedSurface)
+                .border(1.5.dp, tokens.resolvedOutline, RoundedCornerShape(tokens.radius.large))
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -726,7 +750,7 @@ private fun BlobPasswordInteractionCard(
                         "Password tersembunyi (•••): Mata Blob terbuka normal menjaga form login."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = IxhCharcoal
+                    color = tokens.resolvedInk
                 )
             }
         }
@@ -765,13 +789,13 @@ private fun SmallDualToneIconIntegrationCard(
         modifier = Modifier
             .fillMaxWidth()
             .ixhTactileShadow(
-                level = IxhElevationLevel.LOW,
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
                 cornerRadius = tokens.radius.extraLarge,
-                shadowColor = IxhCharcoal.copy(alpha = 0.14f)
+                shadowColor = tokens.resolvedShadowColor.copy(alpha = 0.14f)
             )
             .clip(cardShape)
-            .background(IxhBackgroundCream, cardShape)
-            .border(tokens.border.regular, IxhCharcoal.copy(alpha = 0.75f), cardShape)
+            .background(tokens.resolvedBackground, cardShape)
+            .border(tokens.border.regular, tokens.resolvedOutline.copy(alpha = 0.75f), cardShape)
             .padding(tokens.spacing.space16)
     ) {
         IxhSectionPillHeader(title = "Penerapan Ikon Dual-Tone (Ukuran Kecil)")
@@ -779,7 +803,7 @@ private fun SmallDualToneIconIntegrationCard(
         Text(
             text = "Ikon Bold Rounded Dual-Tone (30–40% kuning dominan + Charcoal outline) diterapkan konsisten pada tombol aksi (20dp), kartu (24dp), dan navigasi bawah (21dp).",
             style = MaterialTheme.typography.bodySmall,
-            color = IxhTextSecondary
+            color = tokens.resolvedTextSecondary
         )
 
         Spacer(modifier = Modifier.height(tokens.spacing.space12))
@@ -808,7 +832,7 @@ private fun SmallDualToneIconIntegrationCard(
                 icon = Icons.Outlined.Refresh,
                 dualToneIcon = IxhSystemIconType.PENGGUNA,
                 contentDescription = "Pengguna",
-                containerColor = IxhSurfacePrimary,
+                containerColor = tokens.resolvedSurface,
                 onClick = {}
             )
         }
@@ -823,17 +847,40 @@ private fun SmallDualToneIconIntegrationCard(
 
         Spacer(modifier = Modifier.height(tokens.spacing.space12))
 
-        // Live Bottom Navigation Bar (21dp Dual-Tone Icons)
+        // Live Bottom Navigation Bar (21dp Dual-Tone Icons) without outer clip cutting shadow
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .border(1.5.dp, IxhMutedBorder, RoundedCornerShape(18.dp))
+                .border(1.2.dp, tokens.resolvedOutline.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                .padding(vertical = 4.dp)
         ) {
             IxhBottomNavigationBar(
                 currentTab = currentNavTab,
-                onTabSelected = onSelectNavTab
+                onTabSelected = onSelectNavTab,
+                windowInsets = WindowInsets(0)
             )
         }
+    }
+}
+
+@Preview(name = "Blob Mascot • Light", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun BlobMascotLightPreview() {
+    MyApplicationTheme(visualStyle = VisualThemeStyle.NEUBRUTALISM, darkTheme = false) {
+        BlobMascotPreviewScreen()
+    }
+}
+
+@Preview(
+    name = "Blob Mascot • Dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    widthDp = 390,
+    heightDp = 844
+)
+@Composable
+fun BlobMascotDarkPreview() {
+    MyApplicationTheme(visualStyle = VisualThemeStyle.NEUBRUTALISM, darkTheme = true) {
+        BlobMascotPreviewScreen()
     }
 }

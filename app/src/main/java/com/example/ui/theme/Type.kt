@@ -29,8 +29,7 @@ val Typography = Typography(
         fontWeight = FontWeight.ExtraBold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
-        letterSpacing = (-0.6).sp,
-        color = IxhCharcoal
+        letterSpacing = (-0.6).sp
     ),
     // Display M — ExtraBold | Size: 28sp | Line Height: 34sp
     displayMedium = TextStyle(
@@ -38,8 +37,7 @@ val Typography = Typography(
         fontWeight = FontWeight.ExtraBold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
-        letterSpacing = (-0.5).sp,
-        color = IxhCharcoal
+        letterSpacing = (-0.5).sp
     ),
     // Display S — ExtraBold | Size: 25sp | Line Height: 32sp
     displaySmall = TextStyle(
@@ -47,8 +45,7 @@ val Typography = Typography(
         fontWeight = FontWeight.ExtraBold,
         fontSize = 25.sp,
         lineHeight = 32.sp,
-        letterSpacing = (-0.4).sp,
-        color = IxhCharcoal
+        letterSpacing = (-0.4).sp
     ),
     // Headline L — ExtraBold | Size: 23sp | Line Height: 30sp
     headlineLarge = TextStyle(
@@ -56,8 +53,7 @@ val Typography = Typography(
         fontWeight = FontWeight.ExtraBold,
         fontSize = 23.sp,
         lineHeight = 30.sp,
-        letterSpacing = (-0.4).sp,
-        color = IxhCharcoal
+        letterSpacing = (-0.4).sp
     ),
     // Headline M — ExtraBold | Size: 20sp | Line Height: 26sp
     headlineMedium = TextStyle(
@@ -65,8 +61,7 @@ val Typography = Typography(
         fontWeight = FontWeight.ExtraBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
-        letterSpacing = (-0.3).sp,
-        color = IxhCharcoal
+        letterSpacing = (-0.3).sp
     ),
     // Headline S — ExtraBold | Size: 18sp | Line Height: 24sp
     headlineSmall = TextStyle(
@@ -74,8 +69,7 @@ val Typography = Typography(
         fontWeight = FontWeight.ExtraBold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
-        letterSpacing = (-0.25).sp,
-        color = IxhCharcoal
+        letterSpacing = (-0.25).sp
     ),
     // Title L — ExtraBold | Size: 18sp | Line Height: 24sp
     titleLarge = TextStyle(
@@ -83,8 +77,7 @@ val Typography = Typography(
         fontWeight = FontWeight.ExtraBold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
-        letterSpacing = (-0.2).sp,
-        color = IxhCharcoal
+        letterSpacing = (-0.2).sp
     ),
     // Title M — Bold | Size: 16sp | Line Height: 22sp
     titleMedium = TextStyle(
@@ -92,8 +85,7 @@ val Typography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
-        letterSpacing = (-0.15).sp,
-        color = IxhCharcoal
+        letterSpacing = (-0.15).sp
     ),
     // Title S — Bold | Size: 14sp | Line Height: 20sp
     titleSmall = TextStyle(
@@ -101,32 +93,28 @@ val Typography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = (-0.1).sp,
-        color = IxhCharcoal
+        letterSpacing = (-0.1).sp
     ),
     // Body L — SemiBold | Size: 14sp | Line Height: 21sp
     bodyLarge = TextStyle(
         fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
-        lineHeight = 21.sp,
-        color = IxhCharcoal
+        lineHeight = 21.sp
     ),
     // Body M — Medium | Size: 13sp | Line Height: 19sp
     bodyMedium = TextStyle(
         fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
-        lineHeight = 19.sp,
-        color = IxhCharcoal
+        lineHeight = 19.sp
     ),
     // Body S — Medium | Size: 12sp | Line Height: 17sp
     bodySmall = TextStyle(
         fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
-        lineHeight = 17.sp,
-        color = IxhTextSecondary
+        lineHeight = 17.sp
     ),
     // Label L — ExtraBold | Size: 12sp | Line Height: 17sp
     labelLarge = TextStyle(
@@ -134,8 +122,7 @@ val Typography = Typography(
         fontWeight = FontWeight.ExtraBold,
         fontSize = 12.sp,
         lineHeight = 17.sp,
-        letterSpacing = 0.1.sp,
-        color = IxhCharcoal
+        letterSpacing = 0.1.sp
     ),
     // Label M — Bold | Size: 11sp | Line Height: 15sp
     labelMedium = TextStyle(
@@ -143,8 +130,7 @@ val Typography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
         lineHeight = 15.sp,
-        letterSpacing = 0.1.sp,
-        color = IxhCharcoal
+        letterSpacing = 0.1.sp
     ),
     // Label S — Bold | Size: 10sp | Line Height: 14sp
     labelSmall = TextStyle(
@@ -152,7 +138,6 @@ val Typography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 10.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.15.sp,
-        color = IxhTextSecondary
+        letterSpacing = 0.15.sp
     )
 )

@@ -1,10 +1,15 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +21,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -56,8 +66,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -75,6 +88,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -162,158 +176,167 @@ fun Modifier.ixhTactileShadow(
  * organic yellow wave yang menyatu lembut dengan gradasi, serta halftone dots
  * dengan ukuran dan transparansi proporsional (hemat RAM 2 GB, single-pass drawBehind).
  */
+@Composable
 fun Modifier.ixhBrandGradientBackground(
     isHeroCard: Boolean = false
-): Modifier = this.drawBehind {
-    val w = size.width
-    val h = size.height
+): Modifier {
+    val design = LocalIxhDesign.current
+    val isDark = design.darkMode
+    val baseCream = design.resolvedBackground
+    val warmLight = if (isDark) Color(0xFF2B2518) else Color(0xFFFFF8DF)
+    val warmTop = if (isDark) Color(0xFF2E2716) else Color(0xFFFFF3C4)
+    val warmBottom = if (isDark) Color(0xFF241F14) else Color(0xFFFFF4CC)
+    val lightYellowMix = if (isDark) Color(0xFF3E3315) else IxhLightYellow
+    val contourColor = design.resolvedInk
 
-    // 1. Base smooth gradient: Yellow-tinted Cream -> Warm Cream (#FDF8EC)
-    val baseGradient = if (isHeroCard) {
-        Brush.linearGradient(
-            colors = listOf(
-                IxhLightYellow.copy(alpha = 0.72f),
-                Color(0xFFFFF8DF),
-                IxhBackgroundCream
-            ),
-            start = Offset(0f, 0f),
-            end = Offset(w * 0.95f, h)
-        )
-    } else {
-        Brush.verticalGradient(
-            colorStops = arrayOf(
-                0.0f to Color(0xFFFFF3C4),
-                0.28f to IxhBackgroundCream,
-                0.76f to IxhBackgroundCream,
-                1.0f to Color(0xFFFFF4CC)
+    return this.drawBehind {
+        val w = size.width
+        val h = size.height
+
+        // 1. Base smooth gradient: Yellow-tinted Cream -> Warm Cream (or Dark Charcoal/Amber in Dark Mode)
+        val baseGradient = if (isHeroCard) {
+            Brush.linearGradient(
+                colors = listOf(
+                    lightYellowMix.copy(alpha = 0.72f),
+                    warmLight,
+                    baseCream
+                ),
+                start = Offset(0f, 0f),
+                end = Offset(w * 0.95f, h)
             )
-        )
-    }
-    drawRect(brush = baseGradient)
+        } else {
+            Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.0f to warmTop,
+                    0.28f to baseCream,
+                    0.76f to baseCream,
+                    1.0f to warmBottom
+                )
+            )
+        }
+        drawRect(brush = baseGradient)
 
-    // 2. Soft radial golden glow in top-left so the organic wave blends seamlessly into the cream
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                IxhSecondaryYellow.copy(alpha = if (isHeroCard) 0.45f else 0.38f),
-                IxhLightYellow.copy(alpha = 0.18f),
-                Color.Transparent
+        // 2. Soft radial golden glow in top-left so the organic wave blends seamlessly
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    IxhSecondaryYellow.copy(alpha = if (isDark) 0.16f else if (isHeroCard) 0.45f else 0.38f),
+                    lightYellowMix.copy(alpha = if (isDark) 0.10f else 0.18f),
+                    Color.Transparent
+                ),
+                center = Offset(w * 0.08f, h * 0.04f),
+                radius = w * (if (isHeroCard) 0.55f else 0.65f)
             ),
             center = Offset(w * 0.08f, h * 0.04f),
             radius = w * (if (isHeroCard) 0.55f else 0.65f)
-        ),
-        center = Offset(w * 0.08f, h * 0.04f),
-        radius = w * (if (isHeroCard) 0.55f else 0.65f)
-    )
+        )
 
-    // 3. Bold Organic Yellow Wave (Top-Left) with crisp Charcoal contour accent
-    val topWavePath = Path().apply {
-        moveTo(0f, 0f)
-        lineTo(w * (if (isHeroCard) 0.56f else 0.52f), 0f)
-        cubicTo(
-            w * 0.42f, h * (if (isHeroCard) 0.28f else 0.08f),
-            w * 0.18f, h * (if (isHeroCard) 0.36f else 0.11f),
-            0f, h * (if (isHeroCard) 0.58f else 0.16f)
+        // 3. Bold Organic Yellow Wave (Top-Left) with crisp contour accent
+        val topWavePath = Path().apply {
+            moveTo(0f, 0f)
+            lineTo(w * (if (isHeroCard) 0.56f else 0.52f), 0f)
+            cubicTo(
+                w * 0.42f, h * (if (isHeroCard) 0.28f else 0.08f),
+                w * 0.18f, h * (if (isHeroCard) 0.36f else 0.11f),
+                0f, h * (if (isHeroCard) 0.58f else 0.16f)
+            )
+            close()
+        }
+        drawPath(
+            path = topWavePath,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    IxhPrimaryYellow.copy(alpha = if (isDark) 0.24f else if (isHeroCard) 0.72f else 0.78f),
+                    IxhSecondaryYellow.copy(alpha = if (isDark) 0.14f else if (isHeroCard) 0.44f else 0.48f),
+                    lightYellowMix.copy(alpha = 0.14f)
+                ),
+                start = Offset(0f, 0f),
+                end = Offset(w * 0.48f, h * (if (isHeroCard) 0.54f else 0.15f))
+            )
         )
-        close()
-    }
-    drawPath(
-        path = topWavePath,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                IxhPrimaryYellow.copy(alpha = if (isHeroCard) 0.72f else 0.78f),
-                IxhSecondaryYellow.copy(alpha = if (isHeroCard) 0.44f else 0.48f),
-                IxhLightYellow.copy(alpha = 0.14f)
-            ),
-            start = Offset(0f, 0f),
-            end = Offset(w * 0.48f, h * (if (isHeroCard) 0.54f else 0.15f))
+        val topWaveEdge = Path().apply {
+            moveTo(w * (if (isHeroCard) 0.56f else 0.52f), 0f)
+            cubicTo(
+                w * 0.42f, h * (if (isHeroCard) 0.28f else 0.08f),
+                w * 0.18f, h * (if (isHeroCard) 0.36f else 0.11f),
+                0f, h * (if (isHeroCard) 0.58f else 0.16f)
+            )
+        }
+        drawPath(
+            path = topWaveEdge,
+            color = contourColor.copy(alpha = if (isHeroCard) 0.18f else 0.14f),
+            style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
         )
-    )
-    val topWaveEdge = Path().apply {
-        moveTo(w * (if (isHeroCard) 0.56f else 0.52f), 0f)
-        cubicTo(
-            w * 0.42f, h * (if (isHeroCard) 0.28f else 0.08f),
-            w * 0.18f, h * (if (isHeroCard) 0.36f else 0.11f),
-            0f, h * (if (isHeroCard) 0.58f else 0.16f)
-        )
-    }
-    drawPath(
-        path = topWaveEdge,
-        color = IxhCharcoal.copy(alpha = if (isHeroCard) 0.18f else 0.14f),
-        style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
-    )
 
-    // 4. Secondary Organic Yellow Wave (Bottom-Right & Bottom-Left) for dynamic diagonal flow
-    val bottomWavePath = Path().apply {
-        moveTo(0f, h * (if (isHeroCard) 0.70f else 0.86f))
-        cubicTo(
-            w * 0.22f, h * (if (isHeroCard) 0.78f else 0.90f),
-            w * 0.36f, h * (if (isHeroCard) 0.92f else 0.96f),
-            w * (if (isHeroCard) 0.52f else 0.58f), h
+        // 4. Secondary Organic Yellow Wave (Bottom-Right & Bottom-Left)
+        val bottomWavePath = Path().apply {
+            moveTo(0f, h * (if (isHeroCard) 0.70f else 0.86f))
+            cubicTo(
+                w * 0.22f, h * (if (isHeroCard) 0.78f else 0.90f),
+                w * 0.36f, h * (if (isHeroCard) 0.92f else 0.96f),
+                w * (if (isHeroCard) 0.52f else 0.58f), h
+            )
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(
+            path = bottomWavePath,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    IxhPrimaryYellow.copy(alpha = if (isDark) 0.18f else if (isHeroCard) 0.48f else 0.58f),
+                    IxhSecondaryYellow.copy(alpha = if (isDark) 0.08f else 0.25f),
+                    Color.Transparent
+                ),
+                start = Offset(0f, h),
+                end = Offset(w * 0.50f, h * (if (isHeroCard) 0.70f else 0.86f))
+            )
         )
-        lineTo(0f, h)
-        close()
-    }
-    drawPath(
-        path = bottomWavePath,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                IxhPrimaryYellow.copy(alpha = if (isHeroCard) 0.48f else 0.58f),
-                IxhSecondaryYellow.copy(alpha = 0.25f),
-                Color.Transparent
-            ),
-            start = Offset(0f, h),
-            end = Offset(w * 0.50f, h * (if (isHeroCard) 0.70f else 0.86f))
-        )
-    )
 
-    // 5. Elegant Halftone Dots (Top-Right & Bottom-Left) with smooth size & alpha attenuation
-    val spacingPx = (if (isHeroCard) 11.dp else 13.dp).toPx()
-    val maxRadiusPx = (if (isHeroCard) 2.2.dp else 2.6.dp).toPx()
-    val cols = if (isHeroCard) 6 else 7
-    val rows = if (isHeroCard) 5 else 6
+        // 5. Elegant Halftone Dots (Top-Right & Bottom-Left)
+        val spacingPx = (if (isHeroCard) 11.dp else 13.dp).toPx()
+        val maxRadiusPx = (if (isHeroCard) 2.2.dp else 2.6.dp).toPx()
+        val cols = if (isHeroCard) 6 else 7
+        val rows = if (isHeroCard) 5 else 6
 
-    // Top-right halftone cluster fading smoothly inward
-    val anchorTopRightX = w - 12.dp.toPx()
-    val anchorTopRightY = 12.dp.toPx()
-    val maxDistTR = hypot(cols * spacingPx, rows * spacingPx).coerceAtLeast(1f)
-    for (r in 0 until rows) {
-        for (c in 0 until cols) {
-            // Stagger every other row slightly for authentic halftone matrix feel
-            val staggerX = if (r % 2 == 1) spacingPx * 0.35f else 0f
-            val cx = anchorTopRightX - c * spacingPx - staggerX
-            val cy = anchorTopRightY + r * spacingPx
-            val dist = hypot(anchorTopRightX - cx, cy - anchorTopRightY)
-            val norm = (1f - (dist / maxDistTR)).coerceIn(0f, 1f)
-            if (norm > 0.12f) {
-                val dotRadius = (maxRadiusPx * (0.35f + 0.65f * norm))
-                val dotAlpha = (if (isHeroCard) 0.28f else 0.34f) * norm
-                drawCircle(
-                    color = IxhPrimaryYellow.copy(alpha = dotAlpha),
-                    radius = dotRadius,
-                    center = Offset(cx, cy)
-                )
+        val anchorTopRightX = w - 12.dp.toPx()
+        val anchorTopRightY = 12.dp.toPx()
+        val maxDistTR = hypot(cols * spacingPx, rows * spacingPx).coerceAtLeast(1f)
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                val staggerX = if (r % 2 == 1) spacingPx * 0.35f else 0f
+                val cx = anchorTopRightX - c * spacingPx - staggerX
+                val cy = anchorTopRightY + r * spacingPx
+                val dist = hypot(anchorTopRightX - cx, cy - anchorTopRightY)
+                val norm = (1f - (dist / maxDistTR)).coerceIn(0f, 1f)
+                if (norm > 0.12f) {
+                    val dotRadius = (maxRadiusPx * (0.35f + 0.65f * norm))
+                    val dotAlpha = (if (isDark) 0.18f else if (isHeroCard) 0.28f else 0.34f) * norm
+                    drawCircle(
+                        color = IxhPrimaryYellow.copy(alpha = dotAlpha),
+                        radius = dotRadius,
+                        center = Offset(cx, cy)
+                    )
+                }
             }
         }
-    }
 
-    // Subtle bottom-left halftone accents
-    val anchorBottomLeftX = 14.dp.toPx()
-    val anchorBottomLeftY = h - 14.dp.toPx()
-    for (r in 0 until (rows - 1)) {
-        for (c in 0 until (cols - 1)) {
-            val cx = anchorBottomLeftX + c * spacingPx
-            val cy = anchorBottomLeftY - r * spacingPx
-            val dist = hypot(cx - anchorBottomLeftX, anchorBottomLeftY - cy)
-            val norm = (1f - (dist / maxDistTR)).coerceIn(0f, 1f)
-            if (norm > 0.18f) {
-                val dotRadius = (maxRadiusPx * (0.32f + 0.58f * norm))
-                val dotAlpha = (if (isHeroCard) 0.22f else 0.26f) * norm
-                drawCircle(
-                    color = IxhPrimaryYellow.copy(alpha = dotAlpha),
-                    radius = dotRadius,
-                    center = Offset(cx, cy)
-                )
+        val anchorBottomLeftX = 14.dp.toPx()
+        val anchorBottomLeftY = h - 14.dp.toPx()
+        for (r in 0 until (rows - 1)) {
+            for (c in 0 until (cols - 1)) {
+                val cx = anchorBottomLeftX + c * spacingPx
+                val cy = anchorBottomLeftY - r * spacingPx
+                val dist = hypot(cx - anchorBottomLeftX, anchorBottomLeftY - cy)
+                val norm = (1f - (dist / maxDistTR)).coerceIn(0f, 1f)
+                if (norm > 0.18f) {
+                    val dotRadius = (maxRadiusPx * (0.32f + 0.58f * norm))
+                    val dotAlpha = (if (isDark) 0.14f else if (isHeroCard) 0.22f else 0.26f) * norm
+                    drawCircle(
+                        color = IxhPrimaryYellow.copy(alpha = dotAlpha),
+                        radius = dotRadius,
+                        center = Offset(cx, cy)
+                    )
+                }
             }
         }
     }
@@ -368,44 +391,70 @@ fun IxhDsButton(
     testTag: String? = null
 ) {
     val tokens = LocalIxhDesign.current
+    val isGlass = tokens.isGlass
     val radiusDp = if (isPill) tokens.radius.full else tokens.radius.medium
     val shape = RoundedCornerShape(radiusDp)
 
     val bgColor = when {
-        !enabled -> IxhSurfaceSecondary
+        !enabled -> tokens.resolvedSurfaceMuted
+        variant == IxhButtonVariant.PRIMARY && isGlass && !tokens.lowRamSolidMode ->
+            IxhPrimaryYellow.copy(alpha = if (tokens.darkMode) 0.76f else 0.82f)
         variant == IxhButtonVariant.PRIMARY -> IxhPrimaryYellow
-        variant == IxhButtonVariant.SECONDARY -> IxhSurfacePrimary
-        variant == IxhButtonVariant.GHOST -> IxhBackgroundCream
-        variant == IxhButtonVariant.OUTLINED -> IxhSurfacePrimary
+        variant == IxhButtonVariant.SECONDARY -> tokens.resolvedSurface
+        variant == IxhButtonVariant.GHOST -> tokens.resolvedBackground
+        variant == IxhButtonVariant.OUTLINED -> tokens.resolvedSurface
         else -> IxhPrimaryYellow
     }
 
-    val contentColor = if (enabled) IxhCharcoal else IxhTextSecondary
-    val hasTactileShadow = enabled && (variant == IxhButtonVariant.PRIMARY || variant == IxhButtonVariant.SECONDARY)
+    val contentColor = when {
+        !enabled -> tokens.resolvedTextSecondary
+        variant == IxhButtonVariant.PRIMARY -> IxhCharcoal
+        else -> tokens.resolvedInk
+    }
+    val hasTactileShadow = !isGlass && enabled && (variant == IxhButtonVariant.PRIMARY || variant == IxhButtonVariant.SECONDARY)
 
     val borderMod = when {
-        !enabled -> Modifier.border(tokens.border.regular, IxhMutedBorder, shape)
-        variant == IxhButtonVariant.PRIMARY -> Modifier.border(tokens.border.thick, IxhCharcoal, shape)
-        variant == IxhButtonVariant.SECONDARY -> Modifier.border(tokens.border.regular, IxhCharcoal, shape)
-        variant == IxhButtonVariant.OUTLINED -> Modifier.border(tokens.border.regular, IxhCharcoal, shape)
-        variant == IxhButtonVariant.GHOST -> Modifier.ixhDashedBorder(tokens.border.regular, IxhCharcoal, radiusDp)
+        !enabled -> Modifier.border(tokens.border.regular, tokens.resolvedTextSecondary.copy(alpha = 0.4f), shape)
+        variant == IxhButtonVariant.PRIMARY -> Modifier.border(if (isGlass) 1.2.dp else tokens.border.thick, tokens.resolvedOutline, shape)
+        variant == IxhButtonVariant.SECONDARY -> Modifier.border(if (isGlass) 1.2.dp else tokens.border.regular, tokens.resolvedOutline, shape)
+        variant == IxhButtonVariant.OUTLINED -> Modifier.border(tokens.border.regular, tokens.resolvedOutline, shape)
+        variant == IxhButtonVariant.GHOST -> Modifier.ixhDashedBorder(tokens.border.regular, tokens.resolvedOutline, radiusDp)
         else -> Modifier
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressOffset by animateDpAsState(
+        targetValue = if (enabled && !isLoading && isPressed && hasTactileShadow) 1.6.dp else 0.dp,
+        label = "ds_btn_press"
+    )
     val horizontalPad = if (dualToneIcon != null || leadingIcon != null) 14.dp else 18.dp
 
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .let { if (testTag != null) it.testTag(testTag) else it }
+            .offset(x = pressOffset * 0.6f, y = pressOffset)
             .ixhTactileShadow(
                 level = if (hasTactileShadow) IxhElevationLevel.LOW else IxhElevationLevel.NONE,
-                cornerRadius = radiusDp
+                cornerRadius = radiusDp,
+                shadowColor = tokens.resolvedShadowColor
             )
-            .clip(shape)
-            .background(bgColor, shape)
+            .ixhLiquidGlassBackdropSurface(
+                shape = shape,
+                surfaceColor = bgColor,
+                blurDp = 14.dp,
+                refractionHeightDp = 10.dp,
+                refractionAmountDp = 20.dp
+            )
             .then(borderMod)
-            .clickable(enabled = enabled && !isLoading, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled && !isLoading,
+                role = Role.Button,
+                onClick = onClick
+            )
             .padding(horizontal = horizontalPad, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
@@ -439,7 +488,8 @@ fun IxhDsButton(
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = contentColor,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
 
         if (trailingIcon != null && !isLoading) {
@@ -464,33 +514,55 @@ fun IxhIconButton(
     containerColor: Color = IxhPrimaryYellow,
     contentColor: Color = IxhCharcoal,
     size: Dp = 48.dp,
+    enabled: Boolean = true,
     testTag: String? = null
 ) {
     val tokens = LocalIxhDesign.current
+    val resolvedBg = when {
+        !enabled -> tokens.resolvedSurfaceMuted
+        containerColor == IxhSurfacePrimary -> tokens.resolvedSurface
+        containerColor == IxhBackgroundCream -> tokens.resolvedBackground
+        else -> containerColor
+    }
+    val resolvedTint = when {
+        !enabled -> tokens.resolvedTextSecondary
+        contentColor == IxhCharcoal && containerColor != IxhPrimaryYellow -> tokens.resolvedInk
+        else -> contentColor
+    }
     val shape = RoundedCornerShape(tokens.radius.medium)
     Box(
         modifier = modifier
-            .size(size)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .let { if (testTag != null) it.testTag(testTag) else it }
-            .ixhTactileShadow(level = IxhElevationLevel.LOW, cornerRadius = tokens.radius.medium)
-            .clip(shape)
-            .background(containerColor, shape)
-            .border(tokens.border.regular, IxhCharcoal, shape)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        if (dualToneIcon != null) {
-            IxhDualToneSystemIcon(
-                iconType = dualToneIcon,
-                size = 22.dp
-            )
-        } else {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = contentColor,
-                modifier = Modifier.size(20.dp)
-            )
+        Box(
+            modifier = Modifier
+                .size(size)
+                .ixhTactileShadow(
+                    level = if (tokens.isGlass || !enabled) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
+                    cornerRadius = tokens.radius.medium,
+                    shadowColor = tokens.resolvedShadowColor
+                )
+                .clip(shape)
+                .background(resolvedBg, shape)
+                .border(if (tokens.isGlass) 1.2.dp else tokens.border.regular, tokens.resolvedOutline, shape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (dualToneIcon != null) {
+                IxhDualToneSystemIcon(
+                    iconType = dualToneIcon,
+                    size = 22.dp
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = resolvedTint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
@@ -508,15 +580,20 @@ fun IxhTextField(
     leadingIcon: ImageVector = Icons.Outlined.Person,
     isValid: Boolean = false,
     errorMessage: String? = null,
+    enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     testTag: String? = null
 ) {
     val tokens = LocalIxhDesign.current
     val shape = RoundedCornerShape(tokens.radius.full)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val borderColor = when {
         errorMessage != null -> IxhError
-        else -> IxhCharcoal
+        isFocused -> IxhPrimaryYellow
+        else -> tokens.resolvedOutline
     }
+    val borderWidth = if (isFocused && errorMessage == null) tokens.border.thick else tokens.border.regular
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -524,20 +601,20 @@ fun IxhTextField(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .ixhTactileShadow(
-                    level = IxhElevationLevel.LOW,
+                    level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
                     cornerRadius = tokens.radius.full,
-                    shadowColor = IxhCharcoal.copy(alpha = 0.16f)
+                    shadowColor = tokens.resolvedShadowColor.copy(alpha = 0.22f)
                 )
                 .clip(shape)
-                .background(IxhSurfacePrimary, shape)
-                .border(tokens.border.regular, borderColor, shape)
+                .background(if (enabled) tokens.resolvedSurface else tokens.resolvedSurfaceMuted, shape)
+                .border(borderWidth, borderColor, shape)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = IxhCharcoal,
+                tint = tokens.resolvedInk,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -546,15 +623,19 @@ fun IxhTextField(
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = IxhTextSecondary.copy(alpha = 0.75f)
+                        color = tokens.resolvedTextSecondary.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
+                    enabled = enabled,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = IxhCharcoal),
-                    cursorBrush = SolidColor(IxhCharcoal),
+                    interactionSource = interactionSource,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = tokens.resolvedInk),
+                    cursorBrush = SolidColor(tokens.resolvedInk),
                     keyboardOptions = keyboardOptions,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -568,7 +649,7 @@ fun IxhTextField(
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(IxhSuccess)
-                        .border(1.2.dp, IxhCharcoal, CircleShape),
+                        .border(1.2.dp, tokens.resolvedOutline, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -585,7 +666,7 @@ fun IxhTextField(
             Text(
                 text = errorMessage,
                 style = MaterialTheme.typography.labelMedium,
-                color = IxhError,
+                color = if (tokens.darkMode) tokens.resolvedErrorText else IxhError,
                 modifier = Modifier.padding(start = 12.dp)
             )
         }
@@ -601,12 +682,20 @@ fun IxhPasswordField(
     placeholder: String = "Password",
     modifier: Modifier = Modifier,
     errorMessage: String? = null,
+    enabled: Boolean = true,
     testTag: String? = null,
     toggleTestTag: String? = null
 ) {
     val tokens = LocalIxhDesign.current
     val shape = RoundedCornerShape(tokens.radius.full)
-    val borderColor = if (errorMessage != null) IxhError else IxhCharcoal
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val borderColor = when {
+        errorMessage != null -> IxhError
+        isFocused -> IxhPrimaryYellow
+        else -> tokens.resolvedOutline
+    }
+    val borderWidth = if (isFocused && errorMessage == null) tokens.border.thick else tokens.border.regular
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -614,20 +703,20 @@ fun IxhPasswordField(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .ixhTactileShadow(
-                    level = IxhElevationLevel.LOW,
+                    level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
                     cornerRadius = tokens.radius.full,
-                    shadowColor = IxhCharcoal.copy(alpha = 0.16f)
+                    shadowColor = tokens.resolvedShadowColor.copy(alpha = 0.22f)
                 )
                 .clip(shape)
-                .background(IxhSurfacePrimary, shape)
-                .border(tokens.border.regular, borderColor, shape)
-                .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                .background(if (enabled) tokens.resolvedSurface else tokens.resolvedSurfaceMuted, shape)
+                .border(borderWidth, borderColor, shape)
+                .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Outlined.Lock,
                 contentDescription = null,
-                tint = IxhCharcoal,
+                tint = tokens.resolvedInk,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -636,15 +725,19 @@ fun IxhPasswordField(
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = IxhTextSecondary.copy(alpha = 0.75f)
+                        color = tokens.resolvedTextSecondary.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
+                    enabled = enabled,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = IxhCharcoal),
-                    cursorBrush = SolidColor(IxhCharcoal),
+                    interactionSource = interactionSource,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = tokens.resolvedInk),
+                    cursorBrush = SolidColor(tokens.resolvedInk),
                     visualTransformation = if (passwordVisible) {
                         VisualTransformation.None
                     } else {
@@ -658,7 +751,7 @@ fun IxhPasswordField(
             IconButton(
                 onClick = onTogglePasswordVisible,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .let { if (toggleTestTag != null) it.testTag(toggleTestTag) else it }
             ) {
                 Icon(
@@ -672,7 +765,7 @@ fun IxhPasswordField(
                     } else {
                         "Tampilkan password"
                     },
-                    tint = IxhCharcoal,
+                    tint = tokens.resolvedInk,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -682,7 +775,7 @@ fun IxhPasswordField(
             Text(
                 text = errorMessage,
                 style = MaterialTheme.typography.labelMedium,
-                color = IxhError,
+                color = if (tokens.darkMode) tokens.resolvedErrorText else IxhError,
                 modifier = Modifier.padding(start = 12.dp)
             )
         }
@@ -701,29 +794,50 @@ fun IxhPillToggle(
     enabled: Boolean = true,
     testTag: String? = null
 ) {
+    val tokens = LocalIxhDesign.current
     val shape = CircleShape
-    val trackColor = if (checked) IxhPrimaryYellow else IxhMutedBorder
-    val borderColor = if (checked) IxhCharcoal else IxhTextSecondary.copy(alpha = 0.35f)
-    val thumbColor = if (checked) IxhCharcoal else IxhSurfacePrimary
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) IxhPrimaryYellow else tokens.resolvedSurfaceMuted,
+        label = "pill_toggle_track"
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 24.dp else 0.dp,
+        label = "pill_toggle_thumb"
+    )
+    val borderColor = if (checked) tokens.resolvedOutline else tokens.resolvedTextSecondary.copy(alpha = 0.45f)
+    val thumbColor = if (checked) IxhCharcoal else tokens.resolvedSurface
 
     Box(
         modifier = modifier
-            .width(54.dp)
-            .height(30.dp)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .alpha(if (enabled) 1f else 0.5f)
             .let { if (testTag != null) it.testTag(testTag) else it }
-            .clip(shape)
-            .background(trackColor, shape)
-            .border(if (checked) 2.dp else 1.5.dp, borderColor, shape)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(horizontal = 4.dp),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            ),
+        contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(thumbColor, CircleShape)
-        )
+                .width(54.dp)
+                .height(30.dp)
+                .clip(shape)
+                .background(trackColor, shape)
+                .border(if (checked) 2.dp else 1.5.dp, borderColor, shape)
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(thumbColor, CircleShape)
+            )
+        }
     }
 }
 
@@ -736,12 +850,19 @@ fun IxhNeubrutalCheckbox(
     enabled: Boolean = true,
     testTag: String? = null
 ) {
+    val tokens = LocalIxhDesign.current
     val boxShape = RoundedCornerShape(6.dp)
     Row(
         modifier = modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 48.dp)
+            .alpha(if (enabled) 1f else 0.5f)
             .let { if (testTag != null) it.testTag(testTag) else it }
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Checkbox,
+                onValueChange = onCheckedChange
+            )
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -749,8 +870,8 @@ fun IxhNeubrutalCheckbox(
             modifier = Modifier
                 .size(22.dp)
                 .clip(boxShape)
-                .background(if (checked) IxhPrimaryYellow else IxhSurfacePrimary, boxShape)
-                .border(2.dp, IxhCharcoal, boxShape),
+                .background(if (checked) IxhPrimaryYellow else tokens.resolvedSurface, boxShape)
+                .border(2.dp, tokens.resolvedOutline, boxShape),
             contentAlignment = Alignment.Center
         ) {
             if (checked) {
@@ -767,7 +888,7 @@ fun IxhNeubrutalCheckbox(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
-            color = IxhCharcoal
+            color = tokens.resolvedInk
         )
     }
 }
@@ -794,12 +915,13 @@ fun IxhDsChip(
     style: IxhChipStyle = IxhChipStyle.BRAND_YELLOW,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalIxhDesign.current
     val (bg, fg, borderCol) = when (style) {
-        IxhChipStyle.BRAND_YELLOW -> Triple(IxhPrimaryYellow, IxhCharcoal, IxhCharcoal)
-        IxhChipStyle.SUCCESS -> Triple(IxhSuccessBg, IxhSuccessText, IxhSuccess)
-        IxhChipStyle.ERROR_SOFT -> Triple(IxhErrorBg, IxhErrorText, IxhError.copy(alpha = 0.55f))
-        IxhChipStyle.INFO_SOFT -> Triple(IxhInfoBg, IxhInfoText, IxhInfo.copy(alpha = 0.65f))
-        IxhChipStyle.WARNING_SOFT -> Triple(IxhWarningBg, IxhWarningText, IxhWarning)
+        IxhChipStyle.BRAND_YELLOW -> Triple(IxhPrimaryYellow, IxhCharcoal, tokens.resolvedOutline)
+        IxhChipStyle.SUCCESS -> Triple(tokens.resolvedSuccessBg, tokens.resolvedSuccessText, IxhSuccess)
+        IxhChipStyle.ERROR_SOFT -> Triple(tokens.resolvedErrorBg, tokens.resolvedErrorText, IxhError.copy(alpha = 0.65f))
+        IxhChipStyle.INFO_SOFT -> Triple(tokens.resolvedInfoBg, tokens.resolvedInfoText, IxhInfo.copy(alpha = 0.65f))
+        IxhChipStyle.WARNING_SOFT -> Triple(tokens.resolvedWarningBg, tokens.resolvedWarningText, IxhWarning)
     }
 
     val shape = CircleShape
@@ -815,7 +937,9 @@ fun IxhDsChip(
             text = text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = fg
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -826,6 +950,7 @@ fun IxhStatusIndicator(
     color: Color = IxhSuccess,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalIxhDesign.current
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
@@ -835,13 +960,15 @@ fun IxhStatusIndicator(
                 .size(10.dp)
                 .clip(CircleShape)
                 .background(color, CircleShape)
-                .border(1.2.dp, IxhCharcoal, CircleShape)
+                .border(1.2.dp, tokens.resolvedOutline, CircleShape)
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = IxhCharcoal
+            color = tokens.resolvedInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -863,19 +990,24 @@ fun IxhAttendanceMetricCard(
     Column(
         modifier = modifier
             .ixhTactileShadow(
-                level = IxhElevationLevel.LOW,
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
                 cornerRadius = tokens.radius.large,
-                shadowColor = IxhCharcoal.copy(alpha = 0.12f)
+                shadowColor = tokens.resolvedShadowColor.copy(alpha = 0.14f)
             )
-            .clip(shape)
-            .background(IxhSurfacePrimary, shape)
-            .border(tokens.border.regular, IxhMutedBorder, shape)
+            .ixhLiquidGlassBackdropSurface(
+                shape = shape,
+                surfaceColor = tokens.resolvedSurface,
+                blurDp = 16.dp,
+                refractionHeightDp = 10.dp,
+                refractionAmountDp = 22.dp
+            )
+            .border(tokens.border.regular, tokens.resolvedOutline.copy(alpha = 0.55f), shape)
             .padding(14.dp)
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
-            color = IxhCharcoal
+            color = tokens.resolvedInk
         )
         Spacer(modifier = Modifier.height(6.dp))
         Row(
@@ -887,19 +1019,19 @@ fun IxhAttendanceMetricCard(
                 text = valueText,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
-                color = IxhCharcoal
+                color = tokens.resolvedInk
             )
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(IxhSuccessBg)
+                    .background(tokens.resolvedSuccessBg)
                     .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = percentageText,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = IxhSuccessText
+                    color = tokens.resolvedSuccessText
                 )
             }
         }
@@ -909,7 +1041,7 @@ fun IxhAttendanceMetricCard(
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(CircleShape)
-                .background(IxhSurfaceSecondary)
+                .background(tokens.resolvedSurfaceMuted)
         ) {
             Box(
                 modifier = Modifier
@@ -934,13 +1066,18 @@ fun IxhKasMetricCard(
     Column(
         modifier = modifier
             .ixhTactileShadow(
-                level = IxhElevationLevel.LOW,
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
                 cornerRadius = tokens.radius.large,
-                shadowColor = IxhCharcoal.copy(alpha = 0.14f)
+                shadowColor = tokens.resolvedShadowColor.copy(alpha = 0.14f)
             )
-            .clip(shape)
-            .background(IxhSurfacePrimary, shape)
-            .border(tokens.border.regular, IxhCharcoal.copy(alpha = 0.45f), shape)
+            .ixhLiquidGlassBackdropSurface(
+                shape = shape,
+                surfaceColor = tokens.resolvedSurface,
+                blurDp = 16.dp,
+                refractionHeightDp = 10.dp,
+                refractionAmountDp = 22.dp
+            )
+            .border(tokens.border.regular, tokens.resolvedOutline.copy(alpha = 0.55f), shape)
             .padding(14.dp)
     ) {
         Row(
@@ -951,44 +1088,42 @@ fun IxhKasMetricCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
-                color = IxhCharcoal
+                color = tokens.resolvedInk
             )
             // Dual-tone Coin Stack Icon matching referensi_desain_system.png
             Canvas(modifier = Modifier.size(22.dp)) {
                 val w = size.width
                 val h = size.height
-                // Bottom coin
+                val outlineCol = tokens.resolvedOutline
                 drawOval(
                     color = IxhPrimaryYellow,
                     topLeft = Offset(w * 0.1f, h * 0.52f),
                     size = Size(w * 0.8f, h * 0.36f)
                 )
                 drawOval(
-                    color = IxhCharcoal,
+                    color = outlineCol,
                     topLeft = Offset(w * 0.1f, h * 0.52f),
                     size = Size(w * 0.8f, h * 0.36f),
                     style = Stroke(width = 1.6.dp.toPx())
                 )
-                // Middle coin
                 drawOval(
                     color = IxhSecondaryYellow,
                     topLeft = Offset(w * 0.1f, h * 0.32f),
                     size = Size(w * 0.8f, h * 0.36f)
                 )
                 drawOval(
-                    color = IxhCharcoal,
+                    color = outlineCol,
                     topLeft = Offset(w * 0.1f, h * 0.32f),
                     size = Size(w * 0.8f, h * 0.36f),
                     style = Stroke(width = 1.6.dp.toPx())
                 )
-                // Top coin
                 drawOval(
                     color = IxhPrimaryYellow,
                     topLeft = Offset(w * 0.1f, h * 0.12f),
                     size = Size(w * 0.8f, h * 0.36f)
                 )
                 drawOval(
-                    color = IxhCharcoal,
+                    color = outlineCol,
                     topLeft = Offset(w * 0.1f, h * 0.12f),
                     size = Size(w * 0.8f, h * 0.36f),
                     style = Stroke(width = 1.6.dp.toPx())
@@ -1000,13 +1135,13 @@ fun IxhKasMetricCard(
             text = amountText,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.ExtraBold,
-            color = IxhCharcoal
+            color = tokens.resolvedInk
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = statusText,
             style = MaterialTheme.typography.bodySmall,
-            color = IxhTextSecondary
+            color = tokens.resolvedTextSecondary
         )
     }
 }
@@ -1021,19 +1156,20 @@ fun IxhAnnouncementHighlightCard(
     val tokens = LocalIxhDesign.current
     val shape = RoundedCornerShape(tokens.radius.large)
     val bgBrush = Brush.horizontalGradient(
-        colors = listOf(IxhSurfacePrimary, IxhInfoBg.copy(alpha = 0.85f))
+        colors = listOf(tokens.resolvedSurface, tokens.resolvedInfoBg.copy(alpha = 0.85f))
     )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .ixhTactileShadow(
-                level = IxhElevationLevel.LOW,
-                cornerRadius = tokens.radius.large
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
+                cornerRadius = tokens.radius.large,
+                shadowColor = tokens.resolvedShadowColor
             )
             .clip(shape)
             .background(bgBrush, shape)
-            .border(tokens.border.regular, IxhCharcoal, shape)
+            .border(tokens.border.regular, tokens.resolvedOutline, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1042,8 +1178,8 @@ fun IxhAnnouncementHighlightCard(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(IxhBackgroundCream)
-                .border(1.5.dp, IxhCharcoal, CircleShape),
+                .background(tokens.resolvedBackground)
+                .border(1.5.dp, tokens.resolvedOutline, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             IxhDualToneSystemIcon(
@@ -1058,18 +1194,18 @@ fun IxhAnnouncementHighlightCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = IxhCharcoal
+                color = tokens.resolvedInk
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = IxhCharcoal
+                color = tokens.resolvedInk
             )
         }
         Icon(
             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = "Lihat Detail",
-            tint = IxhCharcoal,
+            tint = tokens.resolvedInk,
             modifier = Modifier.size(22.dp)
         )
     }
@@ -1109,6 +1245,7 @@ fun IxhSystemIconTile(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
+    val tokens = LocalIxhDesign.current
     Column(
         modifier = modifier
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
@@ -1126,11 +1263,10 @@ fun IxhSystemIconTile(
             fontSize = 10.sp,
             letterSpacing = (-0.15).sp,
             fontWeight = FontWeight.SemiBold,
-            color = IxhCharcoal,
+            color = tokens.resolvedInk,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Visible
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1789,10 +1925,10 @@ fun IxhStateFeedbackBanner(
     val shape = RoundedCornerShape(tokens.radius.medium)
 
     val (bgColor, badgeFill, iconVec) = when (type) {
-        IxhFeedbackType.SUCCESS -> Triple(IxhSuccessBg, IxhSuccess.copy(alpha = 0.25f), Icons.Outlined.Check)
-        IxhFeedbackType.INFO -> Triple(IxhInfoBg, IxhInfo.copy(alpha = 0.25f), Icons.Outlined.Info)
-        IxhFeedbackType.WARNING -> Triple(IxhWarningBg, IxhPrimaryYellow, Icons.Outlined.WarningAmber)
-        IxhFeedbackType.ERROR -> Triple(IxhErrorBg, IxhError.copy(alpha = 0.28f), Icons.Outlined.Close)
+        IxhFeedbackType.SUCCESS -> Triple(tokens.resolvedSuccessBg, IxhSuccess.copy(alpha = 0.25f), Icons.Outlined.Check)
+        IxhFeedbackType.INFO -> Triple(tokens.resolvedInfoBg, IxhInfo.copy(alpha = 0.25f), Icons.Outlined.Info)
+        IxhFeedbackType.WARNING -> Triple(tokens.resolvedWarningBg, IxhPrimaryYellow, Icons.Outlined.WarningAmber)
+        IxhFeedbackType.ERROR -> Triple(tokens.resolvedErrorBg, IxhError.copy(alpha = 0.28f), Icons.Outlined.Close)
     }
 
     Row(
@@ -1808,13 +1944,13 @@ fun IxhStateFeedbackBanner(
                 .size(24.dp)
                 .clip(CircleShape)
                 .background(badgeFill, CircleShape)
-                .border(1.5.dp, IxhCharcoal, CircleShape),
+                .border(1.5.dp, tokens.resolvedOutline, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = iconVec,
                 contentDescription = null,
-                tint = IxhCharcoal,
+                tint = tokens.resolvedInk,
                 modifier = Modifier.size(15.dp)
             )
         }
@@ -1823,7 +1959,7 @@ fun IxhStateFeedbackBanner(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            color = IxhCharcoal
+            color = tokens.resolvedInk
         )
     }
 }
@@ -1847,10 +1983,14 @@ fun IxhDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .ixhTactileShadow(level = IxhElevationLevel.HIGH, cornerRadius = tokens.radius.extraLarge)
+                .ixhTactileShadow(
+                    level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.HIGH,
+                    cornerRadius = tokens.radius.extraLarge,
+                    shadowColor = tokens.resolvedShadowColor
+                )
                 .clip(shape)
-                .background(IxhBackgroundCream, shape)
-                .border(tokens.border.thick, IxhCharcoal, shape)
+                .background(tokens.resolvedSurface, shape)
+                .border(tokens.border.thick, tokens.resolvedOutline, shape)
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -1864,14 +2004,14 @@ fun IxhDialog(
                 text = title,
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
-                color = IxhCharcoal
+                color = tokens.resolvedInk
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
-                color = IxhTextSecondary
+                color = tokens.resolvedTextSecondary
             )
             Spacer(modifier = Modifier.height(20.dp))
             Row(
@@ -1904,20 +2044,23 @@ fun IxhBottomSheet(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val tokens = LocalIxhDesign.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = IxhBackgroundCream,
+        containerColor = tokens.resolvedBackground,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineMedium,
-                color = IxhCharcoal
+                color = tokens.resolvedInk
             )
             Spacer(modifier = Modifier.height(12.dp))
             content()
@@ -1937,12 +2080,17 @@ fun IxhLoadingIndicator(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .ixhTactileShadow(level = IxhElevationLevel.LOW, cornerRadius = tokens.radius.large, softShadow = true)
+            .ixhTactileShadow(
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
+                cornerRadius = tokens.radius.large,
+                softShadow = true,
+                shadowColor = tokens.resolvedShadowColor
+            )
             .clip(shape)
-            .background(IxhSurfacePrimary, shape)
-            .border(tokens.border.regular, IxhMutedBorder, shape)
+            .background(tokens.resolvedSurface, shape)
+            .border(tokens.border.regular, tokens.resolvedOutline.copy(alpha = 0.5f), shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically
     ) {
         IxhBlobMascotSlot(
             slotStyle = IxhBlobSlotStyle.COMPACT_3D,
@@ -1957,7 +2105,7 @@ fun IxhLoadingIndicator(
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = IxhCharcoal
+                color = tokens.resolvedInk
             )
             Spacer(modifier = Modifier.height(8.dp))
             Box(
@@ -1965,7 +2113,7 @@ fun IxhLoadingIndicator(
                     .fillMaxWidth()
                     .height(10.dp)
                     .clip(CircleShape)
-                    .background(IxhSurfaceSecondary)
+                    .background(tokens.resolvedSurfaceMuted)
             ) {
                 Box(
                     modifier = Modifier
@@ -1997,8 +2145,8 @@ fun IxhEmptyState(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(IxhSurfacePrimary, shape)
-            .border(tokens.border.regular, IxhMutedBorder, shape)
+            .background(tokens.resolvedSurface, shape)
+            .border(tokens.border.regular, tokens.resolvedOutline.copy(alpha = 0.5f), shape)
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -2006,14 +2154,14 @@ fun IxhEmptyState(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(IxhLightYellow)
-                .border(1.5.dp, IxhCharcoal, CircleShape),
+                .background(tokens.resolvedYellowSoft)
+                .border(1.5.dp, tokens.resolvedOutline, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Outlined.Inbox,
                 contentDescription = null,
-                tint = IxhCharcoal,
+                tint = tokens.resolvedInk,
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -2021,14 +2169,14 @@ fun IxhEmptyState(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            color = IxhCharcoal,
+            color = tokens.resolvedInk,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = description,
             style = MaterialTheme.typography.bodyMedium,
-            color = IxhTextSecondary,
+            color = tokens.resolvedTextSecondary,
             textAlign = TextAlign.Center
         )
         if (actionLabel != null && onActionClick != null) {
@@ -2055,7 +2203,7 @@ fun IxhErrorState(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(IxhErrorBg.copy(alpha = 0.55f), shape)
+            .background(tokens.resolvedErrorBg.copy(alpha = 0.72f), shape)
             .border(tokens.border.regular, IxhError, shape)
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -2064,7 +2212,7 @@ fun IxhErrorState(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(IxhSurfacePrimary)
+                .background(tokens.resolvedSurface)
                 .border(1.5.dp, IxhError, CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -2079,14 +2227,14 @@ fun IxhErrorState(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            color = IxhCharcoal,
+            color = tokens.resolvedInk,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = description,
             style = MaterialTheme.typography.bodyMedium,
-            color = IxhTextSecondary,
+            color = tokens.resolvedTextSecondary,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(14.dp))
@@ -2104,13 +2252,18 @@ fun IxhSectionPillHeader(
     title: String,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalIxhDesign.current
     val shape = CircleShape
     Box(
         modifier = modifier
-            .ixhTactileShadow(level = IxhElevationLevel.LOW, cornerRadius = 999.dp)
+            .ixhTactileShadow(
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
+                cornerRadius = 999.dp,
+                shadowColor = tokens.resolvedShadowColor
+            )
             .clip(shape)
             .background(IxhPrimaryYellow, shape)
-            .border(1.5.dp, IxhCharcoal, shape)
+            .border(1.5.dp, tokens.resolvedOutline, shape)
             .padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
         Text(
@@ -2118,7 +2271,9 @@ fun IxhSectionPillHeader(
             style = MaterialTheme.typography.titleMedium,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = IxhCharcoal
+            color = IxhCharcoal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

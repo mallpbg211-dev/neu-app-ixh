@@ -1,6 +1,7 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.ActivityLogEntity
@@ -242,22 +243,58 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedHelpTopicId = MutableStateFlow("tagihan")
     val selectedHelpTopicId: StateFlow<String> = _selectedHelpTopicId.asStateFlow()
 
-    // Visual Theme
-    private val _visualTheme = MutableStateFlow(VisualThemeStyle.NEUBRUTALISM)
+    private val prefs by lazy {
+        getApplication<Application>().getSharedPreferences("ixh_hub_prefs", Context.MODE_PRIVATE)
+    }
+
+    // Visual Theme (Persisted in SharedPreferences)
+    private val _visualTheme = MutableStateFlow(
+        runCatching {
+            VisualThemeStyle.valueOf(
+                prefs.getString("visual_theme", VisualThemeStyle.NEUBRUTALISM.name)
+                    ?: VisualThemeStyle.NEUBRUTALISM.name
+            )
+        }.getOrDefault(VisualThemeStyle.NEUBRUTALISM)
+    )
     val visualTheme: StateFlow<VisualThemeStyle> = _visualTheme.asStateFlow()
 
-    private val _darkTheme = MutableStateFlow(false)
+    private val _darkTheme = MutableStateFlow(prefs.getBoolean("dark_theme", false))
     val darkTheme: StateFlow<Boolean> = _darkTheme.asStateFlow()
 
-    private val _lowRamSolidMode = MutableStateFlow(false)
+    private val _lowRamSolidMode = MutableStateFlow(prefs.getBoolean("low_ram_solid_mode", false))
     val lowRamSolidMode: StateFlow<Boolean> = _lowRamSolidMode.asStateFlow()
 
-    // Class & Bot Settings
-    private val _classSettings = MutableStateFlow(ClassSettingsState())
+    // Class & Bot Settings (ClassSettings & VPS Base URL persisted in SharedPreferences)
+    private val _classSettings = MutableStateFlow(
+        ClassSettingsState(
+            className = prefs.getString("class_name", "IX-H • SMPN 1 Bojongsari") ?: "IX-H • SMPN 1 Bojongsari",
+            schoolYear = prefs.getString("school_year", "2026/2027 • Semester 1 (Ganjil)") ?: "2026/2027 • Semester 1 (Ganjil)",
+            defaultWeeklyKas = prefs.getInt("default_weekly_kas", 6000),
+            defaultDueDay = prefs.getString("default_due_day", "Jum") ?: "Jum",
+            defaultReminderTime = prefs.getString("default_reminder_time", "20.00 WIB") ?: "20.00 WIB",
+            autoReminderEnabled = prefs.getBoolean("auto_reminder_enabled", true),
+            attendanceSafeThreshold = prefs.getInt("attendance_safe_threshold", 90)
+        )
+    )
     val classSettings: StateFlow<ClassSettingsState> = _classSettings.asStateFlow()
 
-    private val _botState = MutableStateFlow(BotConnectionState())
+    private val _botState = MutableStateFlow(
+        BotConnectionState(
+            vpsBaseUrl = prefs.getString("vps_base_url", "") ?: "",
+            autoPauseOnDisconnect = prefs.getBoolean("bot_auto_pause", true)
+        )
+    )
     val botState: StateFlow<BotConnectionState> = _botState.asStateFlow()
+
+    // Notification Channel Preferences (Persisted in SharedPreferences)
+    private val _notifTugasEnabled = MutableStateFlow(prefs.getBoolean("notif_tugas", true))
+    val notifTugasEnabled: StateFlow<Boolean> = _notifTugasEnabled.asStateFlow()
+    private val _notifJadwalEnabled = MutableStateFlow(prefs.getBoolean("notif_jadwal", true))
+    val notifJadwalEnabled: StateFlow<Boolean> = _notifJadwalEnabled.asStateFlow()
+    private val _notifKasEnabled = MutableStateFlow(prefs.getBoolean("notif_kas", true))
+    val notifKasEnabled: StateFlow<Boolean> = _notifKasEnabled.asStateFlow()
+    private val _notifPengumumanEnabled = MutableStateFlow(prefs.getBoolean("notif_pengumuman", true))
+    val notifPengumumanEnabled: StateFlow<Boolean> = _notifPengumumanEnabled.asStateFlow()
 
     // Tour & Coachmarks
     private val _tourState = MutableStateFlow(TourUiState())
@@ -346,13 +383,144 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
         onResult: (Result<UserEntity>) -> Unit = {}
     ) {
         viewModelScope.launch {
-            val result = repository.authenticateUser(username, rawPassword)
-            result.onSuccess { user ->
-                _activeUsername.value = user.username
-                _activeSessionUser.value = user
-            }
+            val result = authenticateAndLoginSuspend(username, rawPassword)
             onResult(result)
         }
+    }
+
+    suspend fun authenticateAndLoginSuspend(
+        username: String,
+        rawPassword: String
+    ): Result<UserEntity> {
+        val result = repository.authenticateUser(username, rawPassword)
+        result.onSuccess { user ->
+            _activeUsername.value = user.username
+            _activeSessionUser.value = user
+        }
+        return result
+    }
+
+    fun completeFirstLoginOnboarding(
+        newPassword: String,
+        waConsent: Boolean,
+        onResult: (Result<UserEntity>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val target = _activeSessionUser.value
+                ?: users.value.firstOrNull { it.username.equals(_activeUsername.value, ignoreCase = true) }
+            if (target == null) {
+                onResult(Result.failure(IllegalStateException("Sesi pengguna tidak ditemukan.")))
+                return@launch
+            }
+            val pwRes = repository.updateUserPassword(
+                user = target,
+                newRawPassword = newPassword,
+                actorName = target.fullName,
+                clearMustChange = true
+            )
+            pwRes.onSuccess { updatedUser ->
+                repository.setStudentWaPreference(updatedUser, waConsent)
+                val finalUser = updatedUser.copy(
+                    waStatus = if (waConsent) WaNumberStatus.VALID.name else WaNumberStatus.BERHENTI.name
+                )
+                _activeSessionUser.value = finalUser
+                showToast("Akun @${finalUser.username} aktif!")
+            }
+            onResult(pwRes)
+        }
+    }
+
+    fun changeCurrentUserPassword(
+        currentPassword: String,
+        newPassword: String,
+        onResult: (Result<Unit>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val target = _activeSessionUser.value
+                ?: users.value.firstOrNull { it.username.equals(_activeUsername.value, ignoreCase = true) }
+            if (target == null) {
+                val err = IllegalStateException("Sesi pengguna tidak ditemukan.")
+                showToast(err.message ?: "Gagal memperbarui password")
+                onResult(Result.failure(err))
+                return@launch
+            }
+            val isCurrentValid = if (target.passwordHash.isNotBlank()) {
+                PasswordSecurity.verifyPassword(target.username, currentPassword, target.passwordHash)
+            } else {
+                target.tempPassword.isNotBlank() &&
+                    PasswordSecurity.constantTimeEquals(currentPassword, target.tempPassword)
+            }
+            if (!isCurrentValid) {
+                val err = IllegalArgumentException("Password saat ini tidak cocok.")
+                showToast(err.message ?: "Password saat ini salah")
+                onResult(Result.failure(err))
+                return@launch
+            }
+            val res = repository.updateUserPassword(
+                user = target,
+                newRawPassword = newPassword,
+                actorName = target.fullName,
+                clearMustChange = true
+            )
+            res.fold(
+                onSuccess = { updated ->
+                    _activeSessionUser.value = updated
+                    showToast("Password akun berhasil diperbarui")
+                    onResult(Result.success(Unit))
+                },
+                onFailure = { err ->
+                    showToast(err.message ?: "Password tidak memenuhi syarat")
+                    onResult(Result.failure(err))
+                }
+            )
+        }
+    }
+
+    fun updateOwnProfile(fullName: String, phoneWa: String) {
+        val target = _activeSessionUser.value
+            ?: users.value.firstOrNull { it.username.equals(_activeUsername.value, ignoreCase = true) }
+            ?: return
+        val cleanName = fullName.trim()
+        val rawPhone = phoneWa.trim()
+        if (cleanName.length < 3) {
+            showToast("Nama lengkap minimal 3 karakter")
+            return
+        }
+        val formattedPhone = if (rawPhone.startsWith("08")) {
+            "+62 " + rawPhone.removePrefix("0")
+        } else {
+            rawPhone
+        }
+        viewModelScope.launch {
+            val updated = target.copy(
+                fullName = cleanName,
+                phoneWa = formattedPhone
+            )
+            repository.saveOrUpdateUser(updated, target.fullName, target.role)
+            _activeSessionUser.value = updated
+            showToast("Profil $cleanName berhasil diperbarui")
+            navigateBack()
+        }
+    }
+
+    fun saveNotificationPreferences(
+        tugas: Boolean,
+        jadwal: Boolean,
+        kas: Boolean,
+        pengumuman: Boolean
+    ) {
+        _notifTugasEnabled.value = tugas
+        _notifJadwalEnabled.value = jadwal
+        _notifKasEnabled.value = kas
+        _notifPengumumanEnabled.value = pengumuman
+        prefs.edit()
+            .putBoolean("notif_tugas", tugas)
+            .putBoolean("notif_jadwal", jadwal)
+            .putBoolean("notif_kas", kas)
+            .putBoolean("notif_pengumuman", pengumuman)
+            .apply()
+        showToast("Preferensi notifikasi berhasil disimpan")
+        navigateBack()
     }
 
     fun logoutSession() {
@@ -436,6 +604,13 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
 
     fun switchPersona(username: String) {
         val target = users.value.firstOrNull { it.username.equals(username, ignoreCase = true) }
+        val current = _activeSessionUser.value
+            ?: users.value.firstOrNull { it.username.equals(_activeUsername.value, ignoreCase = true) }
+        val currentIsAdmin = current?.role == UserRole.ADMIN.name
+        if (target != null && current != null && target.username != current.username && !currentIsAdmin && target.role != UserRole.SISWA.name) {
+            showToast("Akses ditolak: Beralih ke peran ${target.role} wajib login ulang dengan password.")
+            return
+        }
         if (target != null) {
             _activeUsername.value = target.username
             _activeSessionUser.value = target
@@ -833,10 +1008,23 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
             val item = _selectedScheduleItem.value
             if (item != null) {
                 repository.updateScheduleReminder(item, enabled, timeWib)
+                _selectedScheduleItem.value = item.copy(reminderEnabled = enabled, reminderTime = timeWib)
             }
-            _classSettings.update { it.copy(defaultReminderTime = timeWib) }
+            _classSettings.update { it.copy(defaultReminderTime = timeWib, autoReminderEnabled = enabled) }
+            prefs.edit()
+                .putString("default_reminder_time", timeWib)
+                .putBoolean("auto_reminder_enabled", enabled)
+                .apply()
             showToast("Pengingat persiapan malam hari disimpan ($timeWib)")
             navigateBack()
+        }
+    }
+
+    fun toggleScheduleReminder(item: ScheduleEntity, enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateScheduleReminder(item, enabled, item.reminderTime)
+            _selectedScheduleItem.value = item.copy(reminderEnabled = enabled)
+            showToast(if (enabled) "Pengingat malam ${item.subject} aktif" else "Pengingat malam ${item.subject} dimatikan")
         }
     }
 
@@ -1013,11 +1201,13 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
             showToast("Hanya Admin yang dapat mengubah konfigurasi VPS.")
             return
         }
+        val cleanUrl = baseUrl.trim()
+        prefs.edit().putString("vps_base_url", cleanUrl).apply()
         _botState.update {
             it.copy(
-                vpsBaseUrl = baseUrl.trim(),
+                vpsBaseUrl = cleanUrl,
                 vpsApiKey = apiKey.trim(),
-                lastVpsSyncStatus = if (baseUrl.isBlank() || apiKey.isBlank()) {
+                lastVpsSyncStatus = if (cleanUrl.isBlank() || apiKey.isBlank()) {
                     "Belum dikonfigurasi — Masukkan URL & Token VPS"
                 } else {
                     "Konfigurasi tersimpan • Klik Uji & Sinkronkan untuk memverifikasi koneksi"
@@ -1025,6 +1215,11 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         showToast("Konfigurasi VPS disimpan")
+    }
+
+    fun updateBotAutoPause(enabled: Boolean) {
+        prefs.edit().putBoolean("bot_auto_pause", enabled).apply()
+        _botState.update { it.copy(autoPauseOnDisconnect = enabled) }
     }
 
     fun testAndSyncVpsNow() {
@@ -1173,7 +1368,7 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
         val newTemp = "Spensari${(1000..9999).random()}"
         viewModelScope.launch {
             val updated = user.copy(
-                tempPassword = newTemp,
+                tempPassword = "",
                 passwordHash = PasswordSecurity.hashPassword(user.username, newTemp),
                 mustChangePassword = true
             )
@@ -1232,7 +1427,7 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
                 totalEffectiveDays = 0,
                 billStatus = BillPaymentStatus.BELUM.name,
                 billAmount = _classSettings.value.defaultWeeklyKas,
-                tempPassword = effectivePassword,
+                tempPassword = "",
                 passwordHash = PasswordSecurity.hashPassword(cleanUsername, effectivePassword),
                 mustChangePassword = true
             )).copy(
@@ -1240,7 +1435,8 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
                 username = cleanUsername,
                 role = role,
                 phoneWa = formattedPhone,
-                waStatus = status
+                waStatus = status,
+                tempPassword = ""
             )
             repository.saveOrUpdateUser(entity, currentActiveActorName(), currentActiveRole())
             _selectedUserForDetail.value = entity
@@ -1282,25 +1478,40 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Class Settings
+    // Class Settings (Persisted in SharedPreferences)
     fun saveClassSettings(newState: ClassSettingsState) {
         if (!isCurrentUserAdmin()) {
             showToast("Hanya Admin yang dapat mengubah pengaturan kelas.")
             return
         }
         _classSettings.value = newState
+        prefs.edit()
+            .putString("class_name", newState.className)
+            .putString("school_year", newState.schoolYear)
+            .putInt("default_weekly_kas", newState.defaultWeeklyKas)
+            .putString("default_due_day", newState.defaultDueDay)
+            .putString("default_reminder_time", newState.defaultReminderTime)
+            .putBoolean("auto_reminder_enabled", newState.autoReminderEnabled)
+            .putInt("attendance_safe_threshold", newState.attendanceSafeThreshold)
+            .apply()
         showToast("Pengaturan Kelas IX-H berhasil disimpan")
     }
 
-    // Visual Theme
+    // Visual Theme (Persisted in SharedPreferences)
     fun applyVisualTheme(style: VisualThemeStyle, dark: Boolean, lowRamSolid: Boolean) {
         val prev = _visualTheme.value
+        val prevDark = _darkTheme.value
         _visualTheme.value = style
         _darkTheme.value = dark
         _lowRamSolidMode.value = lowRamSolid
+        prefs.edit()
+            .putString("visual_theme", style.name)
+            .putBoolean("dark_theme", dark)
+            .putBoolean("low_ram_solid_mode", lowRamSolid)
+            .apply()
         val label = if (style == VisualThemeStyle.LIQUID_GLASS) "Liquid Glass" else "Neubrutalism"
-        if (prev != style) {
-            showToast("Tema $label diterapkan")
+        if (prev != style || prevDark != dark) {
+            showToast("Tema $label${if (dark) " (Gelap)" else ""} diterapkan")
         }
     }
 

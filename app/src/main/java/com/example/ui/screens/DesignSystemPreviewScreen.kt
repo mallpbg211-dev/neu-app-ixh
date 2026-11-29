@@ -1,16 +1,22 @@
 package com.example.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +47,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,7 +95,9 @@ import com.example.ui.theme.IxhSurfaceSecondary
 import com.example.ui.theme.IxhTextSecondary
 import com.example.ui.theme.IxhWarning
 import com.example.ui.theme.LocalIxhDesign
+import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.PoppinsFontFamily
+import com.example.ui.theme.VisualThemeStyle
 
 private data class ColorSwatchSpec(
     val name: String,
@@ -178,12 +188,16 @@ fun DesignSystemPreviewScreen(
         modifier = modifier
             .fillMaxSize()
             .ixhBrandGradientBackground(isHeroCard = false)
-            .padding(horizontal = tokens.spacing.space16)
+            .navigationBarsPadding()
+            .imePadding()
             .testTag("design_system_preview_list"),
+        contentPadding = PaddingValues(
+            horizontal = tokens.spacing.space16,
+            vertical = tokens.spacing.space12
+        ),
         verticalArrangement = Arrangement.spacedBy(tokens.spacing.space16)
     ) {
         item(key = "header_brand") {
-            Spacer(modifier = Modifier.height(tokens.spacing.space12))
             DesignSystemHeroHeader(onClosePreview = onClosePreview)
         }
 
@@ -316,16 +330,16 @@ fun DesignSystemPreviewScreen(
 
         item(key = "section_skala_tipografi") {
             val typoSpecs = listOf(
-                TypographyRowSpec("Display L", "ExtraBold", "32", "40", MaterialTheme.typography.displayLarge),
-                TypographyRowSpec("Display M", "ExtraBold", "28", "36", MaterialTheme.typography.displayMedium),
-                TypographyRowSpec("Headline L", "Bold", "24", "32", MaterialTheme.typography.headlineLarge),
-                TypographyRowSpec("Headline M", "Bold", "20", "28", MaterialTheme.typography.headlineMedium),
-                TypographyRowSpec("Title L", "SemiBold", "18", "26", MaterialTheme.typography.titleLarge),
-                TypographyRowSpec("Title M", "SemiBold", "16", "24", MaterialTheme.typography.titleMedium),
-                TypographyRowSpec("Body L", "Medium", "14", "22", MaterialTheme.typography.bodyLarge),
-                TypographyRowSpec("Body M", "Regular", "13", "20", MaterialTheme.typography.bodyMedium),
-                TypographyRowSpec("Body S", "Regular", "12", "18", MaterialTheme.typography.bodySmall),
-                TypographyRowSpec("Label", "SemiBold", "12", "18", MaterialTheme.typography.labelLarge)
+                TypographyRowSpec("Display L", "ExtraBold", "32", "38", MaterialTheme.typography.displayLarge),
+                TypographyRowSpec("Display M", "ExtraBold", "28", "34", MaterialTheme.typography.displayMedium),
+                TypographyRowSpec("Headline L", "ExtraBold", "23", "30", MaterialTheme.typography.headlineLarge),
+                TypographyRowSpec("Headline M", "ExtraBold", "20", "26", MaterialTheme.typography.headlineMedium),
+                TypographyRowSpec("Title L", "ExtraBold", "18", "24", MaterialTheme.typography.titleLarge),
+                TypographyRowSpec("Title M", "Bold", "16", "22", MaterialTheme.typography.titleMedium),
+                TypographyRowSpec("Body L", "SemiBold", "14", "21", MaterialTheme.typography.bodyLarge),
+                TypographyRowSpec("Body M", "Medium", "13", "19", MaterialTheme.typography.bodyMedium),
+                TypographyRowSpec("Body S", "Medium", "12", "17", MaterialTheme.typography.bodySmall),
+                TypographyRowSpec("Label", "ExtraBold", "12", "17", MaterialTheme.typography.labelLarge)
             )
             DesignSystemSectionContainer(title = "Skala Tipografi") {
                 Row(
@@ -334,12 +348,12 @@ fun DesignSystemPreviewScreen(
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.3f))
-                    Text("Weight", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.1f))
-                    Text("Size", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(0.6f))
-                    Text("Line Height", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.weight(0.9f))
+                    Text("Style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tokens.resolvedInk, modifier = Modifier.weight(1.3f))
+                    Text("Weight", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tokens.resolvedInk, modifier = Modifier.weight(1.1f))
+                    Text("Size", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tokens.resolvedInk, textAlign = TextAlign.Center, modifier = Modifier.weight(0.6f))
+                    Text("Line Height", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = tokens.resolvedInk, textAlign = TextAlign.End, modifier = Modifier.weight(0.9f))
                 }
-                HorizontalDivider(color = IxhMutedBorder, thickness = 1.dp)
+                HorizontalDivider(color = tokens.resolvedOutline.copy(alpha = 0.25f), thickness = 1.dp)
                 typoSpecs.forEach { row ->
                     Row(
                         modifier = Modifier
@@ -352,31 +366,31 @@ fun DesignSystemPreviewScreen(
                             fontFamily = PoppinsFontFamily,
                             fontWeight = row.textStyle.fontWeight ?: FontWeight.Normal,
                             fontSize = 13.5.sp,
-                            color = IxhCharcoal,
+                            color = tokens.resolvedInk,
                             modifier = Modifier.weight(1.3f)
                         )
                         Text(
                             text = row.weightLabel,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = IxhCharcoal,
+                            color = tokens.resolvedInk,
                             modifier = Modifier.weight(1.1f)
                         )
                         Text(
                             text = row.sizeLabel,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = IxhCharcoal,
+                            color = tokens.resolvedInk,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(0.6f)
                         )
                         Text(
                             text = row.lineHeightLabel,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = IxhCharcoal,
+                            color = tokens.resolvedInk,
                             textAlign = TextAlign.End,
                             modifier = Modifier.weight(0.9f)
                         )
                     }
-                    HorizontalDivider(color = IxhMutedBorder.copy(alpha = 0.55f), thickness = 0.8.dp)
+                    HorizontalDivider(color = tokens.resolvedOutline.copy(alpha = 0.14f), thickness = 0.8.dp)
                 }
             }
         }
@@ -468,10 +482,10 @@ fun DesignSystemPreviewScreen(
                 // Sub-label: Toggles & Checkbox
                 SubCategoryPillLabel("Toggles & Checkbox")
                 Spacer(modifier = Modifier.height(tokens.spacing.space8))
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacing.space12),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacing.space8)
                 ) {
                     IxhPillToggle(
                         checked = toggleOnState,
@@ -502,10 +516,10 @@ fun DesignSystemPreviewScreen(
                 // Sub-label: Chip / Badge
                 SubCategoryPillLabel("Chip / Badge")
                 Spacer(modifier = Modifier.height(tokens.spacing.space8))
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(tokens.spacing.space8),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacing.space8)
                 ) {
                     IxhDsChip(text = "IX-H", style = IxhChipStyle.BRAND_YELLOW)
                     IxhDsChip(text = "Aktif", style = IxhChipStyle.SUCCESS)
@@ -513,9 +527,10 @@ fun DesignSystemPreviewScreen(
                     IxhDsChip(text = "Terbaca", style = IxhChipStyle.INFO_SOFT)
                 }
                 Spacer(modifier = Modifier.height(tokens.spacing.space8))
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(tokens.spacing.space16)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacing.space16),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacing.space8)
                 ) {
                     IxhStatusIndicator(label = "Bot Online", color = IxhSuccess)
                     IxhStatusIndicator(label = "Sinkronisasi", color = IxhWarning)
@@ -647,8 +662,8 @@ fun DesignSystemPreviewScreen(
                         .padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    ElevationSpecimenItem("Low", "(2 dp)", IxhElevationLevel.LOW)
-                    ElevationSpecimenItem("Medium", "(4 dp)", IxhElevationLevel.MEDIUM)
+                    ElevationSpecimenItem("Low", "(2.5 dp)", IxhElevationLevel.LOW)
+                    ElevationSpecimenItem("Medium", "(4.5 dp)", IxhElevationLevel.MEDIUM)
                     ElevationSpecimenItem("High", "(8 dp)", IxhElevationLevel.HIGH)
                 }
             }
@@ -884,6 +899,7 @@ private fun DesignSystemHeroHeader(onClosePreview: (() -> Unit)?) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DesignSystemSectionContainer(
     title: String,
@@ -896,13 +912,13 @@ private fun DesignSystemSectionContainer(
         modifier = Modifier
             .fillMaxWidth()
             .ixhTactileShadow(
-                level = IxhElevationLevel.LOW,
+                level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.LOW,
                 cornerRadius = tokens.radius.extraLarge,
-                shadowColor = IxhCharcoal.copy(alpha = 0.14f)
+                shadowColor = tokens.resolvedShadowColor.copy(alpha = 0.14f)
             )
             .clip(cardShape)
-            .background(IxhBackgroundCream, cardShape)
-            .border(tokens.border.regular, IxhCharcoal.copy(alpha = 0.65f), cardShape)
+            .background(tokens.resolvedBackground, cardShape)
+            .border(tokens.border.regular, tokens.resolvedOutline.copy(alpha = 0.65f), cardShape)
             .padding(tokens.spacing.space16)
     ) {
         IxhSectionPillHeader(title = title)
@@ -913,17 +929,18 @@ private fun DesignSystemSectionContainer(
 
 @Composable
 private fun SubCategoryPillLabel(text: String) {
+    val tokens = LocalIxhDesign.current
     Box(
         modifier = Modifier
             .clip(CircleShape)
-            .background(IxhLightYellow)
+            .background(tokens.resolvedYellowSoft)
             .padding(horizontal = 12.dp, vertical = 3.dp)
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = IxhCharcoal
+            color = tokens.resolvedInk
         )
     }
 }
@@ -935,6 +952,7 @@ private fun RadiusSpecimenItem(
     radius: Dp,
     isWidePill: Boolean = false
 ) {
+    val tokens = LocalIxhDesign.current
     val shape = RoundedCornerShape(radius)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -942,20 +960,20 @@ private fun RadiusSpecimenItem(
                 .width(if (isWidePill) 72.dp else 54.dp)
                 .height(50.dp)
                 .clip(shape)
-                .background(IxhBackgroundCream, shape)
-                .border(2.dp, IxhCharcoal, shape)
+                .background(tokens.resolvedBackground, shape)
+                .border(2.dp, tokens.resolvedOutline, shape)
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = IxhCharcoal
+            color = tokens.resolvedInk
         )
         Text(
             text = subtitle,
             style = MaterialTheme.typography.labelMedium,
-            color = IxhCharcoal
+            color = tokens.resolvedInk
         )
     }
 }
@@ -966,6 +984,7 @@ private fun ElevationSpecimenItem(
     subtitle: String,
     level: IxhElevationLevel
 ) {
+    val tokens = LocalIxhDesign.current
     val shape = RoundedCornerShape(14.dp)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -974,23 +993,54 @@ private fun ElevationSpecimenItem(
                 .ixhTactileShadow(
                     level = level,
                     cornerRadius = 14.dp,
+                    shadowColor = tokens.resolvedShadowColor,
                     softShadow = level == IxhElevationLevel.HIGH
                 )
                 .clip(shape)
-                .background(IxhSurfacePrimary, shape)
-                .border(1.5.dp, IxhMutedBorder, shape)
+                .background(tokens.resolvedSurface, shape)
+                .border(1.5.dp, tokens.resolvedOutline.copy(alpha = 0.5f), shape)
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = IxhCharcoal
+            color = tokens.resolvedInk
         )
         Text(
             text = subtitle,
             style = MaterialTheme.typography.labelMedium,
-            color = IxhCharcoal
+            color = tokens.resolvedInk
         )
+    }
+}
+
+@Preview(name = "Design System • Neubrutalism Light", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun DesignSystemLightPreview() {
+    MyApplicationTheme(visualStyle = VisualThemeStyle.NEUBRUTALISM, darkTheme = false) {
+        DesignSystemPreviewScreen()
+    }
+}
+
+@Preview(
+    name = "Design System • Neubrutalism Dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    widthDp = 390,
+    heightDp = 844
+)
+@Composable
+fun DesignSystemDarkPreview() {
+    MyApplicationTheme(visualStyle = VisualThemeStyle.NEUBRUTALISM, darkTheme = true) {
+        DesignSystemPreviewScreen()
+    }
+}
+
+@Preview(name = "Design System • Liquid Glass", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun DesignSystemLiquidGlassPreview() {
+    MyApplicationTheme(visualStyle = VisualThemeStyle.LIQUID_GLASS, darkTheme = false, lowRamSolidMode = false) {
+        DesignSystemPreviewScreen()
     }
 }

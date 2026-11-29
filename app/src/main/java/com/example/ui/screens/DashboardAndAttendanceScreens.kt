@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,6 +66,7 @@ import com.example.ui.components.ChipTone
 import com.example.ui.components.IxhAlertBanner
 import com.example.ui.components.IxhCard
 import com.example.ui.components.IxhCircleIcon
+import com.example.ui.components.IxhDateHeaderBadge
 import com.example.ui.components.IxhDonutChart
 import com.example.ui.components.IxhDualToneSystemIcon
 import com.example.ui.components.IxhEmptyStateCard
@@ -81,6 +83,7 @@ import com.example.ui.components.IxhSystemIconType
 import com.example.ui.components.IxhTopBrandHeader
 import com.example.ui.components.MainNavTab
 import com.example.ui.components.formatRupiah
+import com.example.ui.components.ixhLiquidGlassBackdropSurface
 import com.example.ui.components.ixhOrganicScreenBackdrop
 import com.example.ui.components.neubrutalShadow
 import com.example.ui.theme.IxhAmber
@@ -100,6 +103,7 @@ import com.example.ui.theme.IxhWhite
 import com.example.ui.theme.IxhYellow
 import com.example.ui.theme.IxhYellowLight
 import com.example.ui.theme.IxhYellowSoft
+import com.example.ui.theme.LocalIxhDesign
 import com.example.ui.viewmodel.AppScreenRoute
 import com.example.ui.viewmodel.BotConnectionState
 
@@ -452,7 +456,12 @@ fun DashboardScreen(
         // Admin Governance Strip: Backup & Restore + Audit Log + Offline Sync Queue
         if (role == UserRole.ADMIN.name) {
             Spacer(modifier = Modifier.height(10.dp))
-            val govShape = RoundedCornerShape(topStart = 18.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 18.dp)
+            val design = LocalIxhDesign.current
+            val govShape = if (design.isGlass) {
+                RoundedCornerShape(design.cardCornerRadius)
+            } else {
+                RoundedCornerShape(topStart = 18.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 18.dp)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -460,10 +469,18 @@ fun DashboardScreen(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .neubrutalShadow(cornerRadius = 16.dp, offsetX = 2.4.dp, offsetY = 3.4.dp)
-                        .clip(govShape)
-                        .background(IxhWhite)
-                        .border(2.2.dp, IxhInk, govShape)
+                        .neubrutalShadow(
+                            enabled = !design.isGlass,
+                            cornerRadius = 16.dp,
+                            offsetX = 2.4.dp,
+                            offsetY = 3.4.dp,
+                            shadowColor = design.resolvedShadowColor
+                        )
+                        .ixhLiquidGlassBackdropSurface(
+                            shape = govShape,
+                            surfaceColor = design.resolvedSurface
+                        )
+                        .border(if (design.isGlass) 1.3.dp else 2.2.dp, design.resolvedOutline, govShape)
                         .clickable { onNavigateRoute(AppScreenRoute.BACKUP_RESTORE) }
                         .padding(horizontal = 10.dp, vertical = 10.dp)
                         .testTag("dashboard_backup_restore_button"),
@@ -474,25 +491,29 @@ fun DashboardScreen(
                             .size(32.dp)
                             .clip(RoundedCornerShape(9.dp))
                             .background(IxhYellow)
-                            .border(1.6.dp, IxhInk, RoundedCornerShape(9.dp)),
+                            .border(1.6.dp, design.resolvedOutline, RoundedCornerShape(9.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.PENGATURAN, size = 18.dp)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Backup & Restore",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = design.resolvedInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Cadangkan DB v3",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = IxhTextSecondary,
-                            fontSize = 9.5.sp
+                            color = design.resolvedTextSecondary,
+                            fontSize = 9.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -500,10 +521,18 @@ fun DashboardScreen(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .neubrutalShadow(cornerRadius = 16.dp, offsetX = 2.4.dp, offsetY = 3.4.dp)
-                        .clip(govShape)
-                        .background(IxhWhite)
-                        .border(2.2.dp, IxhInk, govShape)
+                        .neubrutalShadow(
+                            enabled = !design.isGlass,
+                            cornerRadius = 16.dp,
+                            offsetX = 2.4.dp,
+                            offsetY = 3.4.dp,
+                            shadowColor = design.resolvedShadowColor
+                        )
+                        .ixhLiquidGlassBackdropSurface(
+                            shape = govShape,
+                            surfaceColor = design.resolvedSurface
+                        )
+                        .border(if (design.isGlass) 1.3.dp else 2.2.dp, design.resolvedOutline, govShape)
                         .clickable { onNavigateRoute(AppScreenRoute.ACTIVITY_LOGS) }
                         .padding(horizontal = 10.dp, vertical = 10.dp)
                         .testTag("dashboard_audit_log_button"),
@@ -514,25 +543,29 @@ fun DashboardScreen(
                             .size(32.dp)
                             .clip(RoundedCornerShape(9.dp))
                             .background(IxhYellow)
-                            .border(1.6.dp, IxhInk, RoundedCornerShape(9.dp)),
+                            .border(1.6.dp, design.resolvedOutline, RoundedCornerShape(9.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.ADMIN, size = 18.dp)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Audit Log",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = design.resolvedInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Riwayat Permanen",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = IxhTextSecondary,
-                            fontSize = 9.5.sp
+                            color = design.resolvedTextSecondary,
+                            fontSize = 9.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -543,14 +576,27 @@ fun DashboardScreen(
 
         // Pinned Announcement or Empty State
         if (pinnedAnnouncement != null) {
-            val pinShape = RoundedCornerShape(topStart = 20.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 22.dp)
+            val design = LocalIxhDesign.current
+            val pinShape = if (design.isGlass) {
+                RoundedCornerShape(design.cardCornerRadius)
+            } else {
+                RoundedCornerShape(topStart = 20.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 22.dp)
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .neubrutalShadow(cornerRadius = 18.dp, offsetX = 2.6.dp, offsetY = 3.6.dp)
-                    .clip(pinShape)
-                    .background(IxhBlueBg)
-                    .border(2.4.dp, IxhInk, pinShape)
+                    .neubrutalShadow(
+                        enabled = !design.isGlass,
+                        cornerRadius = 18.dp,
+                        offsetX = 2.6.dp,
+                        offsetY = 3.6.dp,
+                        shadowColor = design.resolvedShadowColor
+                    )
+                    .ixhLiquidGlassBackdropSurface(
+                        shape = pinShape,
+                        surfaceColor = design.resolvedInfoBg.copy(alpha = if (design.isGlass && !design.lowRamSolidMode) 0.85f else 1f)
+                    )
+                    .border(if (design.isGlass) 1.3.dp else 2.4.dp, design.resolvedOutline, pinShape)
                     .clickable { onNavigateRoute(AppScreenRoute.ANNOUNCEMENTS_LIST) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -638,15 +684,25 @@ fun DashboardScreen(
                             size = 24.dp
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(closestAssignment.subject, style = MaterialTheme.typography.labelSmall)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = closestAssignment.subject,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LocalIxhDesign.current.resolvedTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Text(
                                 text = closestAssignment.title,
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                color = LocalIxhDesign.current.resolvedInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     IxhStatusChip(
                         text = "${closestAssignment.daysRemaining} hari lagi",
                         tone = if (closestAssignment.daysRemaining <= 1) ChipTone.RED else ChipTone.YELLOW
@@ -692,21 +748,30 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.JADWAL, size = 20.dp)
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "${firstSchedule.startTime}–${firstSchedule.endTime}",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = LocalIxhDesign.current.resolvedInk
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = firstSchedule.subject,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            color = LocalIxhDesign.current.resolvedInk,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     IxhStatusChip(text = firstSchedule.room, tone = ChipTone.BLUE)
                 }
             } else {
@@ -841,13 +906,20 @@ fun DashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            val design = LocalIxhDesign.current
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .neubrutalShadow(cornerRadius = 11.dp, offsetX = 1.8.dp, offsetY = 2.4.dp)
+                                    .neubrutalShadow(
+                                        enabled = !design.isGlass,
+                                        cornerRadius = 11.dp,
+                                        offsetX = 1.8.dp,
+                                        offsetY = 2.4.dp,
+                                        shadowColor = design.resolvedShadowColor
+                                    )
                                     .clip(podShape)
                                     .background(IxhYellow)
-                                    .border(2.dp, IxhInk, podShape),
+                                    .border(if (design.isGlass) 1.2.dp else 2.dp, design.resolvedOutline, podShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 IxhDualToneSystemIcon(
@@ -860,9 +932,10 @@ fun DashboardScreen(
                                 text = item.label,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = IxhInk,
+                                color = design.resolvedInk,
                                 textAlign = TextAlign.Center,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (item.badgeText.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -891,29 +964,34 @@ fun DashboardScreen(
     }
 
     if (showPersonaSheet) {
+        val design = LocalIxhDesign.current
         ModalBottomSheet(
             onDismissRequest = { showPersonaSheet = false },
-            containerColor = IxhWhite
+            containerColor = design.resolvedSurface
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
                     .padding(horizontal = 18.dp, vertical = 10.dp)
             ) {
                 Text(
                     text = "Akun Terdaftar di Database",
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    color = design.resolvedInk
                 )
                 Text(
                     text = "Daftar akun nyata yang tersimpan di Room Database IX-H HUB 1.0",
                     style = MaterialTheme.typography.bodySmall,
-                    color = IxhTextSecondary
+                    color = design.resolvedTextSecondary
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 if (allUsers.isEmpty()) {
                     Text(
                         text = "Belum ada akun terdaftar.",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = design.resolvedTextSecondary
                     )
                 } else {
                     allUsers.forEach { u ->
@@ -932,10 +1010,24 @@ fun DashboardScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
-                                    Text(u.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text("@${u.username} • ${u.subRoleTitle.ifBlank { u.role }}", style = MaterialTheme.typography.bodySmall)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        u.fullName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = design.resolvedInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        "@${u.username} • ${u.subRoleTitle.ifBlank { u.role }}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = design.resolvedTextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
+                                Spacer(modifier = Modifier.width(8.dp))
                                 IxhStatusChip(text = u.role, tone = ChipTone.OUTLINE_YELLOW)
                             }
                         }
@@ -999,6 +1091,8 @@ fun AttendanceMainTabScreen(
             onRoleBadgeClick = {},
             onSearchClick = { onNavigateRoute(AppScreenRoute.GLOBAL_SEARCH) }
         )
+
+        IxhDateHeaderBadge(modifier = Modifier.padding(vertical = 4.dp))
 
         IxhOrganicModuleBanner(
             eyebrowTag = "MATRIKS KEHADIRAN HARIAN",
@@ -1243,16 +1337,18 @@ fun AttendanceMainTabScreen(
     }
 
     if (showInfoSheet) {
+        val design = LocalIxhDesign.current
         ModalBottomSheet(
             onDismissRequest = { showInfoSheet = false },
-            containerColor = IxhWhite
+            containerColor = design.resolvedSurface
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(horizontal = 18.dp, vertical = 10.dp)
             ) {
-                Text("Arti Status Kehadiran", style = MaterialTheme.typography.titleLarge)
+                Text("Arti Status Kehadiran", style = MaterialTheme.typography.titleLarge, color = design.resolvedInk)
                 Spacer(modifier = Modifier.height(12.dp))
                 listOf(
                     Triple("Hadir", ChipTone.GREEN, "Siswa masuk dan tercatat hadir"),
@@ -1319,6 +1415,8 @@ fun TakeAttendanceScreen(
         }
 
         Spacer(modifier = Modifier.height(6.dp))
+        IxhDateHeaderBadge()
+        Spacer(modifier = Modifier.height(6.dp))
         IxhOrganicModuleBanner(
             eyebrowTag = "PRESENSI REAL-TIME",
             title = "Input Kehadiran",
@@ -1366,11 +1464,16 @@ fun TakeAttendanceScreen(
                                 text = student.fullName,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = IxhInk
+                                color = LocalIxhDesign.current.resolvedInk,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        val design = LocalIxhDesign.current
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             AttendanceStatus.entries.forEach { st ->
                                 val isSel = currentStatus == st.name
                                 val activeColor = when (st) {
@@ -1381,16 +1484,22 @@ fun TakeAttendanceScreen(
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .size(32.dp)
+                                        .size(40.dp)
                                         .then(
-                                            if (isSel) Modifier.neubrutalShadow(cornerRadius = 16.dp, offsetX = 1.4.dp, offsetY = 2.dp)
-                                            else Modifier
+                                            if (isSel && !design.isGlass) {
+                                                Modifier.neubrutalShadow(
+                                                    cornerRadius = 20.dp,
+                                                    offsetX = 1.4.dp,
+                                                    offsetY = 2.dp,
+                                                    shadowColor = design.resolvedShadowColor
+                                                )
+                                            } else Modifier
                                         )
                                         .clip(CircleShape)
-                                        .background(if (isSel) activeColor else IxhWhite)
+                                        .background(if (isSel) activeColor else design.resolvedSurface)
                                         .border(
-                                            width = if (isSel) 2.2.dp else 1.8.dp,
-                                            color = IxhInk,
+                                            width = if (design.isGlass) 1.3.dp else if (isSel) 2.2.dp else 1.8.dp,
+                                            color = design.resolvedOutline,
                                             shape = CircleShape
                                         )
                                         .clickable { draftMap[student.id] = st.name },
@@ -1398,9 +1507,9 @@ fun TakeAttendanceScreen(
                                 ) {
                                     Text(
                                         text = st.code,
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = if (isSel) Color.White else IxhInk
+                                        color = if (isSel) Color.White else design.resolvedInk
                                     )
                                 }
                             }
@@ -1419,6 +1528,7 @@ fun TakeAttendanceScreen(
             onClick = { showConfirmSheet = true },
             testTag = "save_attendance_batch_button"
         )
+        Spacer(modifier = Modifier.height(12.dp))
     }
 
     if (showConfirmSheet) {
@@ -1426,14 +1536,16 @@ fun TakeAttendanceScreen(
         val i = draftMap.values.count { it == AttendanceStatus.IZIN.name }
         val s = draftMap.values.count { it == AttendanceStatus.SAKIT.name }
         val a = draftMap.values.count { it == AttendanceStatus.ALPHA.name }
+        val design = LocalIxhDesign.current
 
         ModalBottomSheet(
             onDismissRequest = { showConfirmSheet = false },
-            containerColor = IxhWhite
+            containerColor = design.resolvedSurface
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -1520,6 +1632,8 @@ fun AttendanceHistoryExportScreen(
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         IxhSubScreenTopBar(title = "Riwayat Absensi", onBack = onBack)
+        Spacer(modifier = Modifier.height(6.dp))
+        IxhDateHeaderBadge()
         Spacer(modifier = Modifier.height(6.dp))
         IxhOrganicModuleBanner(
             eyebrowTag = "ARSIP PRESENSI",
@@ -1608,6 +1722,8 @@ fun StudentMyAttendanceScreen(
         )
 
         Spacer(modifier = Modifier.height(6.dp))
+        IxhDateHeaderBadge()
+        Spacer(modifier = Modifier.height(6.dp))
         IxhOrganicModuleBanner(
             eyebrowTag = "REKAP PRIBADI",
             title = student?.fullName ?: "Kehadiran Siswa",
@@ -1628,13 +1744,18 @@ fun StudentMyAttendanceScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    val donutSegments = if (present <= 0) {
+                        listOf(total.toFloat().coerceAtLeast(1f) to IxhAmber)
+                    } else {
+                        listOf(
+                            present.toFloat() to IxhGreen,
+                            (total - present).toFloat().coerceAtLeast(0f) to IxhAmber
+                        )
+                    }
                     IxhDonutChart(
                         centerValueText = pctText,
                         centerSubText = "kehadiran",
-                        segments = listOf(
-                            present.toFloat().coerceAtLeast(1f) to IxhGreen,
-                            (total - present).toFloat().coerceAtLeast(0f) to IxhAmber
-                        ),
+                        segments = donutSegments,
                         size = 128.dp
                     )
                     Spacer(modifier = Modifier.height(12.dp))

@@ -4,21 +4,28 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -71,6 +78,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -78,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.AnnouncementEntity
 import com.example.data.local.NotificationEntity
+import com.example.data.local.PasswordSecurity
 import com.example.data.local.SyncQueueEntity
 import com.example.data.local.UserEntity
 import com.example.data.local.UserRole
@@ -96,6 +107,7 @@ import com.example.ui.components.IxhNeubrutalToggle
 import com.example.ui.components.IxhOrganicModuleBanner
 import com.example.ui.components.IxhOrganicStatTile
 import com.example.ui.components.IxhOrganicWaveDivider
+import com.example.ui.components.IxhPasswordField
 import com.example.ui.components.IxhPrimaryButton
 import com.example.ui.components.IxhSculptedFab
 import com.example.ui.components.IxhSculptedFilterChip
@@ -112,6 +124,7 @@ import com.example.ui.components.neubrutalShadow
 import com.example.ui.theme.IxhAmberBg
 import com.example.ui.theme.IxhBlue
 import com.example.ui.theme.IxhBlueBg
+import com.example.ui.theme.LocalIxhDesign
 import com.example.ui.theme.IxhBlueText
 import com.example.ui.theme.IxhCream
 import com.example.ui.theme.IxhGreen
@@ -125,6 +138,7 @@ import com.example.ui.theme.IxhTextSecondary
 import com.example.ui.theme.IxhWhite
 import com.example.ui.theme.IxhYellow
 import com.example.ui.theme.IxhYellowLight
+import com.example.ui.theme.LocalIxhDesign
 import com.example.ui.theme.VisualThemeStyle
 import com.example.ui.viewmodel.AppScreenRoute
 import com.example.ui.viewmodel.BackupUiState
@@ -146,6 +160,7 @@ fun GlobalSearchScreen(
     onSelectResult: (GlobalSearchItem) -> Unit,
     onBack: () -> Unit
 ) {
+    val design = LocalIxhDesign.current
     val categories = listOf("Semua", "Siswa", "Tugas", "Jadwal", "Kas", "Pengumuman", "Absensi")
     val isSiswa = activeUser.role == UserRole.SISWA.name
     val searchBoxShape = RoundedCornerShape(topStart = 18.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 20.dp)
@@ -154,6 +169,7 @@ fun GlobalSearchScreen(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -179,10 +195,10 @@ fun GlobalSearchScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .neubrutalShadow(enabled = true, cornerRadius = 15.dp, offsetY = 3.dp, offsetX = 2.2.dp)
+                .neubrutalShadow(enabled = !design.isGlass, cornerRadius = 15.dp, offsetY = 3.dp, offsetX = 2.2.dp, shadowColor = design.resolvedShadowColor)
                 .clip(searchBoxShape)
-                .background(IxhWhite, searchBoxShape)
-                .border(2.4.dp, IxhInk, searchBoxShape)
+                .background(design.resolvedSurface, searchBoxShape)
+                .border(2.4.dp, design.resolvedOutline, searchBoxShape)
         ) {
             OutlinedTextField(
                 value = query,
@@ -191,14 +207,14 @@ fun GlobalSearchScreen(
                     Text(
                         "Cari siswa, jadwal, tugas, kas, pengumuman...",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhTextSecondary
+                        color = design.resolvedTextSecondary
                     )
                 },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Outlined.Search,
                         contentDescription = "Cari",
-                        tint = IxhInk
+                        tint = design.resolvedInk
                     )
                 },
                 trailingIcon = {
@@ -206,7 +222,7 @@ fun GlobalSearchScreen(
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = "Hapus Pencarian",
-                            tint = IxhInk,
+                            tint = design.resolvedInk,
                             modifier = Modifier
                                 .clickable { onQueryChange("") }
                                 .testTag("global_search_clear")
@@ -218,12 +234,13 @@ fun GlobalSearchScreen(
                     .testTag("global_search_input"),
                 singleLine = true,
                 shape = searchBoxShape,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = design.resolvedInk),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent,
-                    cursorColor = IxhInk
+                    cursorColor = design.resolvedInk
                 )
             )
         }
@@ -434,6 +451,7 @@ fun BackupRestoreScreen(
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     IxhStatusChip(
                         text = "${backupState.lastBackupTotalRecords} entitas",
                         tone = ChipTone.GREEN
@@ -527,6 +545,7 @@ fun BackupRestoreScreen(
                     text = "Verifikasi & Pulihkan Database",
                     icon = Icons.Outlined.Restore,
                     onClick = { showConfirmRestoreDialog = true },
+                    enabled = jsonInput.isNotBlank(),
                     testTag = "restore_backup_button"
                 )
             }
@@ -536,20 +555,21 @@ fun BackupRestoreScreen(
     }
 
     if (showConfirmRestoreDialog) {
+        val design = LocalIxhDesign.current
         AlertDialog(
             onDismissRequest = { showConfirmRestoreDialog = false },
-            containerColor = IxhWhite,
+            containerColor = design.resolvedSurface,
             title = {
                 Text(
                     text = "Konfirmasi Pemulihan Database?",
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = design.resolvedInk
                 )
             },
             text = {
                 Text(
                     text = "Data operasional saat ini akan diganti dengan isi paket backup setelah verifikasi SHA-256 dan schemaVersion=3 berhasil. Riwayat operasi ini akan dicatat di Audit Log.",
-                    color = IxhInk
+                    color = design.resolvedInk
                 )
             },
             confirmButton = {
@@ -869,12 +889,14 @@ fun AnnouncementFormScreen(
     var catIdx by remember { mutableIntStateOf(0) }
     val cats = listOf("Penting", "Kegiatan", "Info")
     var isPinned by remember { mutableStateOf(true) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -926,12 +948,19 @@ fun AnnouncementFormScreen(
             }
         }
 
+        errorMsg?.let {
+            IxhAlertBanner(text = it, tone = ChipTone.RED)
+        }
+
         IxhPrimaryButton(
             text = "Terbitkan & Kirim Notifikasi",
             onClick = {
-                val finalTitle = title.ifBlank { "Info Kelas IX-H Terbaru" }
-                val finalContent = content.ifBlank { "Harap diperhatikan oleh seluruh siswa kelas IX-H." }
-                onSave(finalTitle, finalContent, cats[catIdx], isPinned, false)
+                if (title.isBlank() || content.isBlank()) {
+                    errorMsg = "Judul dan isi pengumuman wajib diisi sebelum diterbitkan."
+                } else {
+                    errorMsg = null
+                    onSave(title.trim(), content.trim(), cats[catIdx], isPinned, false)
+                }
             },
             testTag = "publish_announcement_button"
         )
@@ -939,11 +968,16 @@ fun AnnouncementFormScreen(
         IxhSecondaryButton(
             text = "Simpan Sebagai Draf",
             onClick = {
-                val finalTitle = title.ifBlank { "Draf Pengumuman IX-H" }
-                val finalContent = content.ifBlank { "Draf belum diterbitkan." }
-                onSave(finalTitle, finalContent, cats[catIdx], false, true)
+                if (title.isBlank()) {
+                    errorMsg = "Judul pengumuman wajib diisi untuk menyimpan draf."
+                } else {
+                    errorMsg = null
+                    val finalContent = content.trim().ifBlank { "Draf belum diterbitkan." }
+                    onSave(title.trim(), finalContent, cats[catIdx], false, true)
+                }
             }
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1028,6 +1062,31 @@ fun NotificationsCenterScreen(
             }
         }
 
+        var showConfirmDeleteRead by remember { mutableStateOf(false) }
+        val readCount = notifications.count { !it.isUnread }
+        if (showConfirmDeleteRead) {
+            val design = LocalIxhDesign.current
+            AlertDialog(
+                onDismissRequest = { showConfirmDeleteRead = false },
+                containerColor = design.resolvedSurface,
+                title = { Text("Hapus Notifikasi Terbaca?", fontWeight = FontWeight.ExtraBold, color = design.resolvedInk) },
+                text = { Text("Sebanyak $readCount notifikasi yang sudah dibaca akan dihapus dari daftar.", color = design.resolvedTextSecondary) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showConfirmDeleteRead = false
+                        onDeleteRead()
+                    }) {
+                        Text("Ya, Hapus", color = design.resolvedErrorText, fontWeight = FontWeight.ExtraBold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showConfirmDeleteRead = false }) {
+                        Text("Batal", color = design.resolvedTextSecondary)
+                    }
+                }
+            )
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1036,13 +1095,15 @@ fun NotificationsCenterScreen(
                 text = "Tandai Dibaca",
                 icon = Icons.Outlined.DoneAll,
                 onClick = onMarkAllRead,
+                enabled = unreadCount > 0,
                 modifier = Modifier.weight(1f),
                 testTag = "mark_all_notifications_read"
             )
             IxhSecondaryButton(
                 text = "Hapus Dibaca",
                 icon = Icons.Outlined.DeleteOutline,
-                onClick = onDeleteRead,
+                onClick = { showConfirmDeleteRead = true },
+                enabled = readCount > 0,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -1092,15 +1153,17 @@ fun NotificationsCenterScreen(
                         }
                         Box(
                             modifier = Modifier
+                                .heightIn(min = 36.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(IxhRedBg)
                                 .border(1.4.dp, IxhInk, RoundedCornerShape(8.dp))
                                 .clickable { onDeleteSingle(item.id) }
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Hapus",
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = IxhRed
                             )
@@ -1134,12 +1197,17 @@ fun NotificationsCenterScreen(
 @Composable
 fun NotificationSettingsScreen(
     onSaveToast: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    initialTugas: Boolean = true,
+    initialJadwal: Boolean = true,
+    initialKas: Boolean = true,
+    initialPengumuman: Boolean = true,
+    onSavePreferences: ((Boolean, Boolean, Boolean, Boolean) -> Unit)? = null
 ) {
-    var tugasOn by remember { mutableStateOf(true) }
-    var jadwalOn by remember { mutableStateOf(true) }
-    var kasOn by remember { mutableStateOf(true) }
-    var pengumumanOn by remember { mutableStateOf(true) }
+    var tugasOn by remember(initialTugas) { mutableStateOf(initialTugas) }
+    var jadwalOn by remember(initialJadwal) { mutableStateOf(initialJadwal) }
+    var kasOn by remember(initialKas) { mutableStateOf(initialKas) }
+    var pengumumanOn by remember(initialPengumuman) { mutableStateOf(initialPengumuman) }
 
     Column(
         modifier = Modifier
@@ -1168,10 +1236,15 @@ fun NotificationSettingsScreen(
         IxhPrimaryButton(
             text = "Simpan Preferensi Notifikasi",
             onClick = {
-                onSaveToast("Preferensi notifikasi berhasil disimpan")
+                if (onSavePreferences != null) {
+                    onSavePreferences(tugasOn, jadwalOn, kasOn, pengumumanOn)
+                } else {
+                    onSaveToast("Preferensi notifikasi berhasil disimpan")
+                }
                 onBack()
             }
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1208,7 +1281,8 @@ fun ProfileMainScreen(
     onSwitchPersona: (String) -> Unit,
     onNavigate: (AppScreenRoute) -> Unit,
     onStartTourAgain: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLogout: (() -> Unit)? = null
 ) {
     val isAdmin = activeUser.role == UserRole.ADMIN.name
     val isPengurus = activeUser.role == UserRole.PENGURUS.name
@@ -1293,6 +1367,8 @@ fun ProfileMainScreen(
                             ) {
                                 Text(
                                     text = if (activeUser.subRoleTitle.isNotBlank()) "${activeUser.role} • ${activeUser.subRoleTitle}".uppercase() else activeUser.role.uppercase(),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = IxhYellow
@@ -1419,27 +1495,29 @@ fun ProfileMainScreen(
             isDanger = true,
             onClick = { showLogoutDialog = true }
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 
     if (showLogoutDialog) {
+        val design = LocalIxhDesign.current
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            containerColor = IxhWhite,
-            title = { Text("Keluar dari IX-H Hub?", fontWeight = FontWeight.ExtraBold, color = IxhInk) },
-            text = { Text("Data kelas tetap aman tersimpan di database lokal. Anda dapat masuk kembali kapan saja.", color = IxhInk) },
+            containerColor = design.resolvedSurface,
+            title = { Text("Keluar dari IX-H Hub?", fontWeight = FontWeight.ExtraBold, color = design.resolvedInk) },
+            text = { Text("Data kelas tetap aman tersimpan di database lokal. Anda dapat masuk kembali kapan saja.", color = design.resolvedTextSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showLogoutDialog = false
-                        onNavigate(AppScreenRoute.LOGOUT_SUCCESS)
+                        if (onLogout != null) onLogout() else onNavigate(AppScreenRoute.LOGOUT_SUCCESS)
                     }
                 ) {
-                    Text("Ya, Keluar", color = IxhRed, fontWeight = FontWeight.ExtraBold)
+                    Text("Ya, Keluar", color = design.resolvedErrorText, fontWeight = FontWeight.ExtraBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text("Batal", color = IxhInk)
+                    Text("Batal", color = design.resolvedTextSecondary)
                 }
             }
         )
@@ -1496,12 +1574,14 @@ fun ProfileEditScreen(
 ) {
     var fullName by remember(activeUser) { mutableStateOf(activeUser.fullName) }
     var phoneWa by remember(activeUser) { mutableStateOf(activeUser.phoneWa) }
+    var profileError by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1533,10 +1613,22 @@ fun ProfileEditScreen(
             tone = ChipTone.BLUE
         )
 
+        profileError?.let {
+            IxhAlertBanner(text = it, tone = ChipTone.RED)
+        }
+
         IxhPrimaryButton(
             text = "Simpan Perubahan Profil",
-            onClick = { onSaveProfile(fullName, phoneWa) }
+            onClick = {
+                if (fullName.trim().length < 3) {
+                    profileError = "Nama lengkap minimal 3 karakter."
+                } else {
+                    profileError = null
+                    onSaveProfile(fullName.trim(), phoneWa.trim())
+                }
+            }
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1573,11 +1665,12 @@ fun SettingsAppearanceScreen(
 
         // Option 1: Hybrid Premium Neubrutalism (Bawaan)
         val isNeu = selectedStyle == VisualThemeStyle.NEUBRUTALISM
+        val design = LocalIxhDesign.current
         IxhCard(
-            backgroundColor = if (isNeu) IxhYellowLight else IxhWhite,
-            borderColor = IxhInk,
+            backgroundColor = if (isNeu) design.resolvedYellowSoft else design.resolvedSurface,
+            borderColor = design.resolvedOutline,
             hasHardShadow = isNeu,
-            leftStripeColor = if (isNeu) IxhYellow else IxhSurfaceMuted,
+            leftStripeColor = if (isNeu) IxhYellow else design.resolvedSurfaceMuted,
             onClick = { selectedStyle = VisualThemeStyle.NEUBRUTALISM }
         ) {
             Row(
@@ -1591,7 +1684,10 @@ fun SettingsAppearanceScreen(
                             text = "Hybrid Neubrutalism",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = design.resolvedInk,
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         IxhStatusChip(text = "Sangat Ringan", tone = ChipTone.GREEN)
                     }
@@ -1599,13 +1695,13 @@ fun SettingsAppearanceScreen(
                     Text(
                         text = "Garis tepi tegas hitam, bayangan taktil, dan warna kuning hangat #FFC928.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhTextSecondary
+                        color = design.resolvedTextSecondary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhYellow).border(1.8.dp, IxhInk, CircleShape))
-                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhCream).border(1.8.dp, IxhInk, CircleShape))
-                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhInk).border(1.8.dp, IxhInk, CircleShape))
+                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhYellow).border(1.8.dp, design.resolvedOutline, CircleShape))
+                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(design.resolvedBackground).border(1.8.dp, design.resolvedOutline, CircleShape))
+                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(design.resolvedInk).border(1.8.dp, design.resolvedOutline, CircleShape))
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1619,10 +1715,10 @@ fun SettingsAppearanceScreen(
         // Option 2: Liquid Glass (Enteng)
         val isGlass = selectedStyle == VisualThemeStyle.LIQUID_GLASS
         IxhCard(
-            backgroundColor = if (isGlass) IxhBlueBg else IxhWhite,
-            borderColor = IxhInk,
+            backgroundColor = if (isGlass) design.resolvedInfoBg else design.resolvedSurface,
+            borderColor = design.resolvedOutline,
             hasHardShadow = isGlass,
-            leftStripeColor = if (isGlass) IxhBlue else IxhSurfaceMuted,
+            leftStripeColor = if (isGlass) IxhBlue else design.resolvedSurfaceMuted,
             onClick = { selectedStyle = VisualThemeStyle.LIQUID_GLASS }
         ) {
             Row(
@@ -1636,7 +1732,10 @@ fun SettingsAppearanceScreen(
                             text = "Liquid Glass (Enteng)",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = design.resolvedInk,
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         IxhStatusChip(text = "Modern", tone = ChipTone.BLUE)
                     }
@@ -1644,13 +1743,13 @@ fun SettingsAppearanceScreen(
                     Text(
                         text = "Kartu kaca semi-transparan, sudut membulat lembut, dan bilah navigasi melayang.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhTextSecondary
+                        color = design.resolvedTextSecondary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhBlueBg).border(1.8.dp, IxhInk, CircleShape))
-                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhWhite).border(1.8.dp, IxhInk, CircleShape))
-                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhYellow).border(1.8.dp, IxhInk, CircleShape))
+                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(design.resolvedInfoBg).border(1.8.dp, design.resolvedOutline, CircleShape))
+                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(design.resolvedSurface).border(1.8.dp, design.resolvedOutline, CircleShape))
+                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhYellow).border(1.8.dp, design.resolvedOutline, CircleShape))
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1661,7 +1760,31 @@ fun SettingsAppearanceScreen(
             }
         }
 
-        IxhCard(backgroundColor = IxhWhite, hasHardShadow = true) {
+        IxhCard(backgroundColor = design.resolvedSurface, hasHardShadow = true) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Mode Gelap (Dark Mode)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = design.resolvedInk
+                    )
+                    Text(
+                        text = "Nyaman di mata saat malam hari dengan kontras terjaga.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = design.resolvedTextSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                IxhNeubrutalToggle(checked = isDark, onCheckedChange = { isDark = it })
+            }
+        }
+
+        IxhCard(backgroundColor = design.resolvedSurface, hasHardShadow = true) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1672,12 +1795,12 @@ fun SettingsAppearanceScreen(
                         text = "Mode Hemat RAM (HP RAM ≤ 2 GB)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhInk
+                        color = design.resolvedInk
                     )
                     Text(
                         text = "Matikan efek transparan & animasi maskot untuk perangkat entry-level.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhTextSecondary
+                        color = design.resolvedTextSecondary
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1693,23 +1816,30 @@ fun SettingsAppearanceScreen(
             },
             testTag = "apply_theme_button"
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
 @Composable
 fun SettingsSecurityScreen(
     onSavePasswordToast: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onChangePassword: ((oldPass: String, newPass: String, onError: (String) -> Unit) -> Unit)? = null
 ) {
     var oldPass by remember { mutableStateOf("") }
     var newPass by remember { mutableStateOf("") }
     var confirmPass by remember { mutableStateOf("") }
+    var oldVisible by remember { mutableStateOf(false) }
+    var newVisible by remember { mutableStateOf(false) }
+    var confirmVisible by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1722,32 +1852,51 @@ fun SettingsSecurityScreen(
             iconType = IxhSystemIconType.PROFIL
         )
 
-        IxhStyledTextField(
+        IxhPasswordField(
             value = oldPass,
-            onValueChange = { oldPass = it },
-            label = "Password Saat Ini",
-            placeholder = "Masukkan password aktif"
+            onValueChange = { oldPass = it; errorMsg = null },
+            passwordVisible = oldVisible,
+            onToggleVisibility = { oldVisible = !oldVisible },
+            placeholder = "Password Saat Ini"
         )
-        IxhStyledTextField(
+        IxhPasswordField(
             value = newPass,
-            onValueChange = { newPass = it },
-            label = "Password Baru (Min. 8 karakter)",
-            placeholder = "Minimal 8 karakter huruf & angka"
+            onValueChange = { newPass = it; errorMsg = null },
+            passwordVisible = newVisible,
+            onToggleVisibility = { newVisible = !newVisible },
+            placeholder = "Password Baru (Min. 8 karakter huruf & angka)"
         )
-        IxhStyledTextField(
+        IxhPasswordField(
             value = confirmPass,
-            onValueChange = { confirmPass = it },
-            label = "Ulangi Password Baru",
-            placeholder = "Ketik ulang password baru"
+            onValueChange = { confirmPass = it; errorMsg = null },
+            passwordVisible = confirmVisible,
+            onToggleVisibility = { confirmVisible = !confirmVisible },
+            placeholder = "Ulangi Password Baru"
         )
+
+        errorMsg?.let {
+            IxhAlertBanner(text = it, tone = ChipTone.RED)
+        }
 
         IxhPrimaryButton(
             text = "Perbarui Password",
             onClick = {
-                onSavePasswordToast("Password akun berhasil diperbarui")
-                onBack()
+                when {
+                    oldPass.isBlank() -> errorMsg = "Password saat ini wajib diisi."
+                    !PasswordSecurity.isStrongEnough(newPass) -> errorMsg = "Password baru minimal 8 karakter kombinasi huruf dan angka."
+                    newPass != confirmPass -> errorMsg = "Konfirmasi password baru tidak cocok."
+                    onChangePassword != null -> {
+                        errorMsg = null
+                        onChangePassword(oldPass, newPass) { msg -> errorMsg = msg }
+                    }
+                    else -> {
+                        onSavePasswordToast("Password akun berhasil diperbarui")
+                        onBack()
+                    }
+                }
             }
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1755,6 +1904,7 @@ fun SettingsSecurityScreen(
 // §22.5 OFFLINE-FIRST & VPS SYNCHRONIZATION SCREEN
 // =========================================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsVpsSyncScreen(
     botState: BotConnectionState,
@@ -1762,18 +1912,45 @@ fun SettingsVpsSyncScreen(
     onSaveVpsConfig: (String, String) -> Unit,
     onSyncNow: () -> Unit,
     onClearSyncedQueue: () -> Unit = {},
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    activeUserRole: String = UserRole.ADMIN.name
 ) {
     var baseUrl by remember(botState) { mutableStateOf(botState.vpsBaseUrl) }
     var apiKey by remember(botState) { mutableStateOf(botState.vpsApiKey) }
+    var showConfirmClear by remember { mutableStateOf(false) }
+    val isAdmin = activeUserRole == UserRole.ADMIN.name
     val pendingCount = syncQueue.count { it.status == "PENDING" }
     val syncedCount = syncQueue.count { it.status == "SYNCED" }
+    val design = LocalIxhDesign.current
+
+    if (showConfirmClear) {
+        AlertDialog(
+            onDismissRequest = { showConfirmClear = false },
+            containerColor = design.resolvedSurface,
+            title = { Text("Bersihkan Antrean Tersinkron?", fontWeight = FontWeight.ExtraBold, color = design.resolvedInk) },
+            text = { Text("Sebanyak $syncedCount item yang sudah SYNCED akan dihapus dari riwayat antrean lokal.", color = design.resolvedTextSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showConfirmClear = false
+                    onClearSyncedQueue()
+                }) {
+                    Text("Bersihkan", color = design.resolvedErrorText, fontWeight = FontWeight.ExtraBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmClear = false }) {
+                    Text("Batal", color = design.resolvedTextSecondary)
+                }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1820,19 +1997,30 @@ fun SettingsVpsSyncScreen(
             tone = ChipTone.GREEN
         )
 
+        if (!isAdmin) {
+            IxhAlertBanner(
+                title = "Mode Hanya-Baca (Hanya Admin)",
+                text = "Hanya Admin Kelas yang dapat mengubah URL endpoint, token API VPS, atau membersihkan antrean sinkronisasi.",
+                tone = ChipTone.YELLOW
+            )
+        }
+
         IxhStyledTextField(
             value = baseUrl,
-            onValueChange = { baseUrl = it },
+            onValueChange = { if (isAdmin) baseUrl = it },
             label = "Endpoint URL Server VPS",
             placeholder = "Contoh: https://api.ixh-spensari.my.id/v1",
+            readOnly = !isAdmin,
             testTag = "vps_url_input"
         )
 
         IxhStyledTextField(
             value = apiKey,
-            onValueChange = { apiKey = it },
+            onValueChange = { if (isAdmin) apiKey = it },
             label = "Bearer Token / API Key VPS",
             placeholder = "Masukkan bearer token VPS",
+            readOnly = !isAdmin,
+            visualTransformation = PasswordVisualTransformation(),
             testTag = "vps_token_input"
         )
 
@@ -1859,13 +2047,14 @@ fun SettingsVpsSyncScreen(
                     onSaveVpsConfig(baseUrl, apiKey)
                     onSyncNow()
                 },
+                enabled = isAdmin,
                 modifier = Modifier.weight(1f),
                 testTag = "sync_vps_now_button"
             )
-            if (syncedCount > 0) {
+            if (syncedCount > 0 && isAdmin) {
                 IxhSecondaryButton(
                     text = "Bersihkan ($syncedCount)",
-                    onClick = onClearSyncedQueue,
+                    onClick = { showConfirmClear = true },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1903,21 +2092,28 @@ fun SettingsVpsSyncScreen(
                     "FAILED" -> ChipTone.RED to IxhRed
                     else -> ChipTone.YELLOW to IxhYellow
                 }
-                IxhCard(backgroundColor = IxhWhite, leftStripeColor = stripe) {
+                IxhCard(backgroundColor = design.resolvedSurface, leftStripeColor = stripe) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             IxhStatusChip(text = "${item.entityType} • ${item.operation}", tone = ChipTone.OUTLINE_YELLOW)
                             IxhStatusChip(text = item.status, tone = tone)
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = item.actorName.ifBlank { "Lokal" },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = IxhTextSecondary
+                            color = design.resolvedTextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(modifier = Modifier.height(5.dp))
@@ -1925,16 +2121,17 @@ fun SettingsVpsSyncScreen(
                         text = item.summary,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhInk
+                        color = design.resolvedInk
                     )
                     Text(
                         text = "Aturan Konflik: ${item.conflictRule} • ID: ${item.eventId.takeLast(12)}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = IxhTextSecondary
+                        color = design.resolvedTextSecondary
                     )
                 }
             }
         }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -2080,16 +2277,20 @@ fun HelpCenterScreen(
     var query by remember { mutableStateOf("") }
     var showContactAdminSheet by remember { mutableStateOf(false) }
 
+    val isAdminUser = activeUser.role == UserRole.ADMIN.name
+    val allowedTopics = remember(activeUser.role) {
+        HELP_TOPICS.filter { isAdminUser || !it.forAdminOnly }
+    }
     val trimmed = query.trim()
     val isLiveSearch = trimmed.length >= 2
     val results = if (isLiveSearch) {
-        HELP_TOPICS.filter {
+        allowedTopics.filter {
             it.title.contains(trimmed, ignoreCase = true) ||
                 it.summary.contains(trimmed, ignoreCase = true) ||
                 it.category.contains(trimmed, ignoreCase = true)
         }
     } else {
-        HELP_TOPICS
+        allowedTopics
     }
 
     Column(
@@ -2097,6 +2298,7 @@ fun HelpCenterScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -2117,7 +2319,12 @@ fun HelpCenterScreen(
             testTag = "help_search_input"
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             listOf("tagihan", "STOP", "absensi", "QR").forEach { kw ->
                 IxhSculptedFilterChip(
                     label = kw,
@@ -2198,16 +2405,19 @@ fun HelpCenterScreen(
             text = "Masih Butuh Bantuan? Hubungi Admin",
             onClick = { showContactAdminSheet = true }
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 
     if (showContactAdminSheet) {
+        val design = LocalIxhDesign.current
         ModalBottomSheet(
             onDismissRequest = { showContactAdminSheet = false },
-            containerColor = IxhWhite
+            containerColor = design.resolvedSurface
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -2215,12 +2425,12 @@ fun HelpCenterScreen(
                     text = "Hubungi Admin Kelas IX-H",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = design.resolvedInk
                 )
                 Text(
                     text = "Silakan hubungi Admin Kelas IX-H melalui grup resmi kelas atau Ketua Kelas untuk bantuan akun, reset password, dan verifikasi nomor WhatsApp.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = IxhInk
+                    color = design.resolvedTextSecondary
                 )
                 IxhPrimaryButton(
                     text = "Tutup",
@@ -2448,17 +2658,22 @@ fun CoachmarkTourOverlay(
         val currentIdx = (tourState.currentStep - 1).coerceIn(0, steps.lastIndex)
         val (stepTitle, stepDesc, _) = steps[currentIdx]
 
+        val design = LocalIxhDesign.current
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.62f))
-                .clickable(enabled = false) {}
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) {}
+                .navigationBarsPadding()
                 .padding(20.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             IxhCard(
-                backgroundColor = IxhYellowLight,
-                borderColor = IxhInk,
+                backgroundColor = design.resolvedYellowSoft,
+                borderColor = design.resolvedOutline,
                 hasHardShadow = true,
                 contentPadding = PaddingValues(16.dp),
                 modifier = Modifier.padding(bottom = 72.dp)
@@ -2470,14 +2685,19 @@ fun CoachmarkTourOverlay(
                 ) {
                     IxhStatusChip(
                         text = "LANGKAH ${tourState.currentStep} DARI ${steps.size} • ${activeUser.role}",
-                        tone = ChipTone.OUTLINE_YELLOW
+                        tone = ChipTone.OUTLINE_YELLOW,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Lewati Tur ✕",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhTextSecondary,
-                        modifier = Modifier.clickable(onClick = onDismissTour)
+                        color = design.resolvedTextSecondary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onDismissTour)
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))

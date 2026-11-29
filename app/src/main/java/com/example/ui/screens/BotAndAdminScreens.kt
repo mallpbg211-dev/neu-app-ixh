@@ -8,12 +8,16 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -92,6 +96,7 @@ import com.example.ui.components.IxhStyledTextField
 import com.example.ui.components.IxhSubScreenTopBar
 import com.example.ui.components.IxhSystemIconType
 import com.example.ui.components.IxhWaBubblePreview
+import com.example.ui.components.ixhLiquidGlassBackdropSurface
 import com.example.ui.components.ixhOrganicScreenBackdrop
 import com.example.ui.components.neubrutalShadow
 import com.example.ui.theme.IxhBlueBg
@@ -108,6 +113,7 @@ import com.example.ui.theme.IxhTextSecondary
 import com.example.ui.theme.IxhWhite
 import com.example.ui.theme.IxhYellow
 import com.example.ui.theme.IxhYellowLight
+import com.example.ui.theme.LocalIxhDesign
 import com.example.ui.viewmodel.AppScreenRoute
 import com.example.ui.viewmodel.BotConnectionState
 import com.example.ui.viewmodel.ClassSettingsState
@@ -135,6 +141,7 @@ fun BotPanelScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -151,13 +158,22 @@ fun BotPanelScreen(
         )
 
         // Hero Telemetry Control Deck
+        val design = LocalIxhDesign.current
         if (!botState.isConnected) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .neubrutalShadow(enabled = true, cornerRadius = 22.dp, offsetY = 4.8.dp, offsetX = 3.5.dp)
-                    .clip(heroShape)
-                    .background(IxhRedBg, heroShape)
+                    .neubrutalShadow(
+                        enabled = !design.isGlass,
+                        cornerRadius = 22.dp,
+                        offsetY = 4.8.dp,
+                        offsetX = 3.5.dp,
+                        shadowColor = design.resolvedShadowColor
+                    )
+                    .ixhLiquidGlassBackdropSurface(
+                        shape = heroShape,
+                        surfaceColor = design.resolvedErrorBg.copy(alpha = if (design.isGlass && !design.lowRamSolidMode) 0.85f else 1f)
+                    )
                     .drawBehind {
                         val w = size.width
                         val h = size.height
@@ -169,7 +185,7 @@ fun BotPanelScreen(
                         }
                         drawPath(wave, color = IxhRed.copy(alpha = 0.14f))
                     }
-                    .border(2.6.dp, IxhInk, heroShape)
+                    .border(if (design.isGlass) 1.3.dp else 2.6.dp, design.resolvedOutline, heroShape)
                     .padding(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -221,9 +237,17 @@ fun BotPanelScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .neubrutalShadow(enabled = true, cornerRadius = 24.dp, offsetY = 5.dp, offsetX = 3.5.dp)
-                    .clip(heroShape)
-                    .background(IxhYellow, heroShape)
+                    .neubrutalShadow(
+                        enabled = !design.isGlass,
+                        cornerRadius = 24.dp,
+                        offsetY = 5.dp,
+                        offsetX = 3.5.dp,
+                        shadowColor = design.resolvedShadowColor
+                    )
+                    .ixhLiquidGlassBackdropSurface(
+                        shape = heroShape,
+                        surfaceColor = if (design.isGlass && !design.lowRamSolidMode) IxhYellow.copy(alpha = 0.84f) else IxhYellow
+                    )
                     .drawBehind {
                         val w = size.width
                         val h = size.height
@@ -243,7 +267,7 @@ fun BotPanelScreen(
                         }
                         drawPath(bottomWave, color = Color(0xFFFFB703).copy(alpha = 0.28f))
                     }
-                    .border(2.6.dp, IxhInk, heroShape)
+                    .border(if (design.isGlass) 1.3.dp else 2.6.dp, design.resolvedOutline, heroShape)
                     .padding(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -335,7 +359,9 @@ fun BotPanelScreen(
 
         // Pterodactyl VPS Server Deck
         if (isAdmin) {
-            val isRunning = botState.pterodactylStatus == "Berjalan"
+            val design = LocalIxhDesign.current
+            var pendingPowerAction by remember { mutableStateOf<String?>(null) }
+            val isRunning = botState.pterodactylStatus == "Berjalan" || botState.pterodactylStatus == "Terhubung"
             IxhCard(
                 backgroundColor = IxhWhite,
                 hasHardShadow = true,
@@ -359,15 +385,16 @@ fun BotPanelScreen(
                                 text = "Server VPS (Pterodactyl)",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = IxhInk
+                                color = design.resolvedInk
                             )
                             Text(
                                 text = "Node: ${botState.sessionName} • Container ${botState.pterodactylStatus}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IxhTextSecondary
+                                color = design.resolvedTextSecondary
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
                     IxhStatusChip(
                         text = botState.pterodactylStatus,
                         tone = if (isRunning) ChipTone.GREEN else ChipTone.RED
@@ -378,7 +405,7 @@ fun BotPanelScreen(
                     IxhSecondaryButton(
                         text = "Restart Server",
                         icon = Icons.Outlined.RestartAlt,
-                        onClick = { onPterodactylControl("restart") },
+                        onClick = { pendingPowerAction = "restart" },
                         modifier = Modifier.weight(1f)
                     )
                     IxhSecondaryButton(
@@ -386,11 +413,57 @@ fun BotPanelScreen(
                         icon = Icons.Outlined.PowerSettingsNew,
                         isDanger = isRunning,
                         onClick = {
-                            onPterodactylControl(if (!isRunning) "start" else "stop")
+                            if (isRunning) {
+                                pendingPowerAction = "stop"
+                            } else {
+                                onPterodactylControl("start")
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     )
                 }
+            }
+
+            if (pendingPowerAction != null) {
+                val act = pendingPowerAction!!
+                AlertDialog(
+                    onDismissRequest = { pendingPowerAction = null },
+                    containerColor = design.resolvedSurface,
+                    title = {
+                        Text(
+                            text = if (act == "stop") "Hentikan Server Bot?" else "Restart Server Bot?",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = design.resolvedInk
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = if (act == "stop") {
+                                "Bot WhatsApp akan berhenti sementara dan pengiriman otomatis tertunda sampai server dinyalakan kembali."
+                            } else {
+                                "Koneksi WhatsApp node Pterodactyl akan dimulai ulang (±10–20 detik)."
+                            },
+                            color = design.resolvedInk
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            pendingPowerAction = null
+                            onPterodactylControl(act)
+                        }) {
+                            Text(
+                                text = if (act == "stop") "Ya, Hentikan" else "Ya, Restart",
+                                color = if (act == "stop") IxhRed else design.resolvedInk,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingPowerAction = null }) {
+                            Text("Batal", color = design.resolvedInk)
+                        }
+                    }
+                )
             }
         } else {
             IxhAlertBanner(
@@ -613,6 +686,7 @@ fun BotSelectReportScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -705,6 +779,7 @@ fun BotConfigureSendScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -777,6 +852,7 @@ fun BotHistoryScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -892,9 +968,10 @@ fun BotSettingsAdminScreen(
     onNavigateReconnect: () -> Unit,
     onNavigateFailureLogs: () -> Unit,
     onNavigateProblematicNumbers: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onToggleAutoPause: (Boolean) -> Unit = {}
 ) {
-    var autoPause by remember { mutableStateOf(botState.autoPauseOnDisconnect) }
+    var autoPause by remember(botState.autoPauseOnDisconnect) { mutableStateOf(botState.autoPauseOnDisconnect) }
     val validCount = users.count { it.waStatus == WaNumberStatus.VALID.name }
     val problemCount = users.count { it.waStatus != WaNumberStatus.VALID.name }
 
@@ -903,6 +980,7 @@ fun BotSettingsAdminScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -974,23 +1052,30 @@ fun BotSettingsAdminScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val design = LocalIxhDesign.current
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .neubrutalShadow(enabled = true, cornerRadius = 10.dp, offsetY = 2.dp, offsetX = 1.5.dp)
+                            .size(44.dp)
+                            .neubrutalShadow(
+                                enabled = !design.isGlass,
+                                cornerRadius = 10.dp,
+                                offsetY = 2.dp,
+                                offsetX = 1.5.dp,
+                                shadowColor = design.resolvedShadowColor
+                            )
                             .clip(RoundedCornerShape(10.dp))
-                            .background(IxhSurfaceMuted)
-                            .border(2.dp, IxhInk, RoundedCornerShape(10.dp))
+                            .background(design.resolvedSurfaceMuted)
+                            .border(if (design.isGlass) 1.3.dp else 2.dp, design.resolvedOutline, RoundedCornerShape(10.dp))
                             .clickable { onUpdateMaxPerHour(-10) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("-", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = IxhInk)
+                        Text("-", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = design.resolvedInk)
                     }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .background(IxhYellowLight)
-                            .border(2.dp, IxhInk, RoundedCornerShape(10.dp))
+                            .border(if (design.isGlass) 1.3.dp else 2.dp, design.resolvedOutline, RoundedCornerShape(10.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp)
                     ) {
                         Text(
@@ -1002,11 +1087,17 @@ fun BotSettingsAdminScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .neubrutalShadow(enabled = true, cornerRadius = 10.dp, offsetY = 2.dp, offsetX = 1.5.dp)
+                            .size(44.dp)
+                            .neubrutalShadow(
+                                enabled = !design.isGlass,
+                                cornerRadius = 10.dp,
+                                offsetY = 2.dp,
+                                offsetX = 1.5.dp,
+                                shadowColor = design.resolvedShadowColor
+                            )
                             .clip(RoundedCornerShape(10.dp))
                             .background(IxhYellow)
-                            .border(2.dp, IxhInk, RoundedCornerShape(10.dp))
+                            .border(if (design.isGlass) 1.3.dp else 2.dp, design.resolvedOutline, RoundedCornerShape(10.dp))
                             .clickable { onUpdateMaxPerHour(10) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -1053,7 +1144,13 @@ fun BotSettingsAdminScreen(
                     color = IxhInk,
                     modifier = Modifier.weight(1f)
                 )
-                IxhNeubrutalToggle(checked = autoPause, onCheckedChange = { autoPause = it })
+                IxhNeubrutalToggle(
+                    checked = autoPause,
+                    onCheckedChange = {
+                        autoPause = it
+                        onToggleAutoPause(it)
+                    }
+                )
             }
         }
 
@@ -1088,6 +1185,7 @@ fun BotSettingsAdminScreen(
             text = "Lihat Log Kegagalan & Kirim Ulang",
             onClick = onNavigateFailureLogs
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1105,6 +1203,7 @@ fun BotReconnectQrPairingScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1141,13 +1240,18 @@ fun BotReconnectQrPairingScreen(
                         color = IxhInk
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         val cleanCode = botState.pairingCode.filter { it.isLetterOrDigit() }
-                        cleanCode.forEachIndexed { idx, ch ->
+                        val displayCode = cleanCode.ifEmpty { "--------" }
+                        displayCode.forEachIndexed { idx, ch ->
                             if (idx == 4) {
                                 Text(
                                     text = "-",
-                                    fontSize = 20.sp,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = IxhInk,
                                     modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)
@@ -1155,8 +1259,9 @@ fun BotReconnectQrPairingScreen(
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(width = 32.dp, height = 42.dp)
-                                    .neubrutalShadow(enabled = true, cornerRadius = 8.dp, offsetY = 2.2.dp, offsetX = 1.6.dp)
+                                    .weight(1f)
+                                    .height(42.dp)
+                                    .neubrutalShadow(enabled = !LocalIxhDesign.current.isGlass, cornerRadius = 8.dp, offsetY = 2.2.dp, offsetX = 1.6.dp)
                                     .clip(RoundedCornerShape(9.dp))
                                     .background(IxhWhite)
                                     .border(2.2.dp, IxhInk, RoundedCornerShape(9.dp)),
@@ -1164,7 +1269,7 @@ fun BotReconnectQrPairingScreen(
                             ) {
                                 Text(
                                     text = ch.toString(),
-                                    fontSize = 17.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = IxhInk
                                 )
@@ -1238,6 +1343,7 @@ fun BotReconnectQrPairingScreen(
             text = "✓ Konfirmasi Sesi Terhubung",
             onClick = onReconnectSuccess
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1255,6 +1361,7 @@ fun BotFailureLogsScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1319,9 +1426,45 @@ fun BotFailureLogsScreen(
                 }
             }
 
+            var showConfirmRetryAll by remember { mutableStateOf(false) }
+            if (showConfirmRetryAll) {
+                val design = LocalIxhDesign.current
+                AlertDialog(
+                    onDismissRequest = { showConfirmRetryAll = false },
+                    containerColor = design.resolvedSurface,
+                    title = {
+                        Text(
+                            text = "Kirim Ulang Semua Pesan Gagal?",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = design.resolvedInk
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = "Bot akan mencoba mengirim ulang seluruh pesan WhatsApp yang sebelumnya berstatus Gagal.",
+                            color = design.resolvedTextSecondary
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showConfirmRetryAll = false
+                                onRetryAllFailed()
+                            }
+                        ) {
+                            Text("Kirim Ulang", fontWeight = FontWeight.ExtraBold, color = design.resolvedSuccessText)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showConfirmRetryAll = false }) {
+                            Text("Batal", color = design.resolvedTextSecondary)
+                        }
+                    }
+                )
+            }
             IxhPrimaryButton(
                 text = "Kirim Ulang Semua Pesan Gagal",
-                onClick = onRetryAllFailed
+                onClick = { showConfirmRetryAll = true }
             )
         }
 
@@ -1329,6 +1472,7 @@ fun BotFailureLogsScreen(
             text = "Periksa Nomor WA Bermasalah",
             onClick = onNavigateProblematicNumbers
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1347,6 +1491,7 @@ fun BotTemplatesListScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1364,59 +1509,72 @@ fun BotTemplatesListScreen(
             tone = ChipTone.BLUE
         )
 
-        templates.forEachIndexed { idx, tpl ->
-            IxhCard(
-                backgroundColor = IxhWhite,
-                leftStripeColor = if (tpl.isModified) IxhYellow else IxhGreen,
-                onClick = { onOpenEditor(tpl) }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        if (templates.isEmpty()) {
+            IxhEmptyStateCard(
+                title = "Belum ada template pesan.",
+                subtitle = "Template bawaan WhatsApp akan muncul di daftar ini setelah sinkronisasi awal."
+            )
+        } else {
+            templates.forEachIndexed { idx, tpl ->
+                val design = LocalIxhDesign.current
+                IxhCard(
+                    backgroundColor = IxhWhite,
+                    leftStripeColor = if (tpl.isModified) IxhYellow else IxhGreen,
+                    onClick = { onOpenEditor(tpl) }
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(IxhYellowLight)
-                                .border(1.8.dp, IxhInk, RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${idx + 1}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = IxhInk
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(IxhYellowLight)
+                                    .border(1.8.dp, design.resolvedOutline, RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${idx + 1}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = IxhInk
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tpl.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = design.resolvedInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = tpl.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = design.resolvedTextSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tpl.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = IxhInk
-                            )
-                            Text(
-                                text = tpl.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = IxhTextSecondary
-                            )
-                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        IxhStatusChip(
+                            text = if (tpl.isModified) "Diubah" else "Bawaan",
+                            tone = if (tpl.isModified) ChipTone.YELLOW else ChipTone.GREEN
+                        )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    IxhStatusChip(
-                        text = if (tpl.isModified) "Diubah" else "Bawaan",
-                        tone = if (tpl.isModified) ChipTone.YELLOW else ChipTone.GREEN
-                    )
                 }
             }
         }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1448,6 +1606,7 @@ fun BotTemplateEditorScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1477,7 +1636,12 @@ fun BotTemplateEditorScreen(
         }
 
         IxhSculptedSectionHeader(title = "Sisipkan Variabel Cepat")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             listOf("{nama}", "{nominal}", "{jatuh_tempo}").forEach { token ->
                 IxhSculptedFilterChip(
                     label = "+ $token",
@@ -1517,6 +1681,42 @@ fun BotTemplateEditorScreen(
             }
         )
 
+        var showConfirmReset by remember { mutableStateOf(false) }
+        if (showConfirmReset) {
+            val design = LocalIxhDesign.current
+            AlertDialog(
+                onDismissRequest = { showConfirmReset = false },
+                containerColor = design.resolvedSurface,
+                title = {
+                    Text(
+                        text = "Reset ke Template Bawaan?",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = design.resolvedInk
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Perubahan khusus pada template '${item.name}' akan dikembalikan ke isi bawaan sistem.",
+                        color = design.resolvedTextSecondary
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showConfirmReset = false
+                            onResetToDefault(item.id)
+                        }
+                    ) {
+                        Text("Reset", color = design.resolvedErrorText, fontWeight = FontWeight.ExtraBold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showConfirmReset = false }) {
+                        Text("Batal", color = design.resolvedTextSecondary)
+                    }
+                }
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IxhSecondaryButton(
                 text = "Kirim Tes ke WA Saya",
@@ -1525,10 +1725,11 @@ fun BotTemplateEditorScreen(
             )
             IxhSecondaryButton(
                 text = "Reset Bawaan",
-                onClick = { onResetToDefault(item.id) },
+                onClick = { showConfirmReset = true },
                 modifier = Modifier.weight(1f)
             )
         }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1542,7 +1743,8 @@ fun BotStopMulaiSimulatorScreen(
     onToggleStudentStopMulai: (UserEntity, Boolean) -> Unit,
     onBack: () -> Unit
 ) {
-    val sampleStudent = users.firstOrNull()
+    var selectedStudentId by remember(users) { mutableIntStateOf(users.firstOrNull()?.id ?: -1) }
+    val sampleStudent = users.firstOrNull { it.id == selectedStudentId } ?: users.firstOrNull()
     val isCurrentlyStopped = sampleStudent?.waStatus == WaNumberStatus.BERHENTI.name
 
     Column(
@@ -1550,6 +1752,7 @@ fun BotStopMulaiSimulatorScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1604,6 +1807,22 @@ fun BotStopMulaiSimulatorScreen(
                 mascotState = BlobMascotState.IDLE
             )
         } else {
+            if (users.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    users.forEach { u ->
+                        IxhSculptedFilterChip(
+                            label = u.fullName.substringBefore(" "),
+                            selected = u.id == sampleStudent.id,
+                            onClick = { selectedStudentId = u.id }
+                        )
+                    }
+                }
+            }
             IxhCard(
                 backgroundColor = IxhWhite,
                 hasHardShadow = true
@@ -1618,14 +1837,17 @@ fun BotStopMulaiSimulatorScreen(
                             text = sampleStudent.fullName,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = LocalIxhDesign.current.resolvedInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${sampleStudent.phoneWa} • Status: ${sampleStudent.waStatus}",
+                            text = "${sampleStudent.phoneWa.ifBlank { "Tanpa WA" }} • Status: ${sampleStudent.waStatus}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = IxhTextSecondary
+                            color = LocalIxhDesign.current.resolvedTextSecondary
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     IxhStatusChip(
                         text = if (isCurrentlyStopped) "Berhenti" else "Valid",
                         tone = if (isCurrentlyStopped) ChipTone.RED else ChipTone.GREEN
@@ -1638,6 +1860,7 @@ fun BotStopMulaiSimulatorScreen(
                 )
             }
         }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -1679,6 +1902,7 @@ fun UserManagementListScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1852,6 +2076,7 @@ fun UserDetailAdminScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1896,21 +2121,26 @@ fun UserDetailAdminScreen(
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = user.fullName,
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = IxhInk
+                                color = IxhInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "@${user.username} • Absen ${"%02d".format(user.absenNo)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
-                                color = IxhInk.copy(alpha = 0.8f)
+                                color = IxhInk.copy(alpha = 0.8f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     IxhStatusChip(text = user.role, tone = ChipTone.NEUTRAL)
                 }
             }
@@ -1973,6 +2203,79 @@ fun UserDetailAdminScreen(
                 }
             }
 
+            var showConfirmResetPw by remember { mutableStateOf(false) }
+            var showConfirmToggleWa by remember { mutableStateOf(false) }
+
+            if (showConfirmResetPw) {
+                val design = LocalIxhDesign.current
+                AlertDialog(
+                    onDismissRequest = { showConfirmResetPw = false },
+                    containerColor = design.resolvedSurface,
+                    title = {
+                        Text("Reset Password ${user.fullName}?", fontWeight = FontWeight.ExtraBold, color = design.resolvedInk)
+                    },
+                    text = {
+                        Text(
+                            "Password lama tidak akan berlaku lagi dan ${user.fullName} wajib mengganti password sementara saat login berikutnya.",
+                            color = design.resolvedTextSecondary
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showConfirmResetPw = false
+                            generatedTempPass = onResetPassword(user)
+                        }) {
+                            Text("Ya, Reset", color = design.resolvedErrorText, fontWeight = FontWeight.ExtraBold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showConfirmResetPw = false }) {
+                            Text("Batal", color = design.resolvedTextSecondary)
+                        }
+                    }
+                )
+            }
+
+            if (showConfirmToggleWa) {
+                val design = LocalIxhDesign.current
+                val enableWa = user.waStatus == WaNumberStatus.BERHENTI.name
+                AlertDialog(
+                    onDismissRequest = { showConfirmToggleWa = false },
+                    containerColor = design.resolvedSurface,
+                    title = {
+                        Text(
+                            if (enableWa) "Aktifkan Kembali Pesan WA?" else "Hentikan Pesan WA (STOP)?",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = design.resolvedInk
+                        )
+                    },
+                    text = {
+                        Text(
+                            if (enableWa) "${user.fullName} akan mulai menerima notifikasi tagihan & pengingat kelas melalui WhatsApp."
+                            else "Bot WhatsApp tidak akan mengirim pesan otomatis ke ${user.fullName} hingga diaktifkan kembali.",
+                            color = design.resolvedTextSecondary
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showConfirmToggleWa = false
+                            onToggleWaPreference(user, enableWa)
+                        }) {
+                            Text(
+                                if (enableWa) "Aktifkan" else "Hentikan",
+                                color = if (enableWa) design.resolvedSuccessText else design.resolvedErrorText,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showConfirmToggleWa = false }) {
+                            Text("Batal", color = design.resolvedTextSecondary)
+                        }
+                    }
+                )
+            }
+
             IxhPrimaryButton(
                 text = "Ubah Role Pengguna (${user.role})",
                 onClick = { showRoleDialog = true }
@@ -1980,16 +2283,15 @@ fun UserDetailAdminScreen(
 
             IxhSecondaryButton(
                 text = "Reset Password Sementara",
-                onClick = { generatedTempPass = onResetPassword(user) }
+                onClick = { showConfirmResetPw = true }
             )
 
             IxhSecondaryButton(
                 text = if (user.waStatus == WaNumberStatus.BERHENTI.name) "Aktifkan Lagi Pesan WA (MULAI)" else "Hentikan Pesan WA (STOP)",
                 isDanger = user.waStatus != WaNumberStatus.BERHENTI.name,
-                onClick = {
-                    onToggleWaPreference(user, user.waStatus == WaNumberStatus.BERHENTI.name)
-                }
+                onClick = { showConfirmToggleWa = true }
             )
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 
@@ -2041,21 +2343,28 @@ fun UserFormAdminScreen(
     onSaveUser: (UserEntity?, String, String, String, String, Boolean) -> Unit,
     onBack: () -> Unit
 ) {
-    var fullName by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
-    var roleIndex by remember { mutableIntStateOf(0) }
     val roles = listOf(UserRole.SISWA.name, UserRole.PENGURUS.name, UserRole.ADMIN.name)
-    var phoneWa by remember { mutableStateOf("081234567890") }
+    var fullName by remember(existingUser) { mutableStateOf(existingUser?.fullName ?: "") }
+    var username by remember(existingUser) { mutableStateOf(existingUser?.username ?: "") }
+    var roleIndex by remember(existingUser) {
+        mutableIntStateOf(roles.indexOf(existingUser?.role).let { if (it >= 0) it else 0 })
+    }
+    var phoneWa by remember(existingUser) { mutableStateOf(existingUser?.phoneWa ?: "") }
+    var formError by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        IxhSubScreenTopBar(title = "Tambah Pengguna Baru", onBack = onBack)
+        IxhSubScreenTopBar(
+            title = if (existingUser != null) "Edit Data Pengguna" else "Tambah Pengguna Baru",
+            onBack = onBack
+        )
 
         IxhOrganicModuleBanner(
             eyebrowTag = "Akun Kelas IX-H",
@@ -2099,12 +2408,21 @@ fun UserFormAdminScreen(
             placeholder = "081234567890"
         )
 
+        formError?.let {
+            IxhAlertBanner(text = it, tone = ChipTone.RED)
+        }
+
         IxhPrimaryButton(
             text = "Simpan & Kirim Pesan Tes WA",
             onClick = {
-                val finalName = fullName.ifBlank { "Siswa Baru IX-H" }
-                val finalUser = username.ifBlank { "siswa.baru" }
-                onSaveUser(null, finalName, finalUser, roles[roleIndex], phoneWa, true)
+                val cleanName = fullName.trim()
+                val cleanUser = username.trim().lowercase()
+                if (cleanName.length < 3 || cleanUser.length < 3 || cleanUser.contains(" ")) {
+                    formError = "Nama lengkap dan username minimal 3 karakter tanpa spasi."
+                } else {
+                    formError = null
+                    onSaveUser(existingUser, cleanName, cleanUser, roles[roleIndex], phoneWa.trim(), true)
+                }
             },
             testTag = "user_form_save_button"
         )
@@ -2112,11 +2430,17 @@ fun UserFormAdminScreen(
         IxhSecondaryButton(
             text = "Simpan Tanpa Tes WA",
             onClick = {
-                val finalName = fullName.ifBlank { "Siswa Baru IX-H" }
-                val finalUser = username.ifBlank { "siswa.baru" }
-                onSaveUser(null, finalName, finalUser, roles[roleIndex], phoneWa, false)
+                val cleanName = fullName.trim()
+                val cleanUser = username.trim().lowercase()
+                if (cleanName.length < 3 || cleanUser.length < 3 || cleanUser.contains(" ")) {
+                    formError = "Nama lengkap dan username minimal 3 karakter tanpa spasi."
+                } else {
+                    formError = null
+                    onSaveUser(existingUser, cleanName, cleanUser, roles[roleIndex], phoneWa.trim(), false)
+                }
             }
         )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -2130,6 +2454,7 @@ fun UserImportMassalScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -2213,6 +2538,7 @@ fun UserProblematicNumbersScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -2317,6 +2643,7 @@ fun ClassSettingsScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -2392,14 +2719,18 @@ fun ClassSettingsScreen(
                 color = IxhInk
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 days.forEach { d ->
                     val sel = selectedDueDay == d
                     IxhSculptedFilterChip(
                         label = d,
                         selected = sel,
-                        onClick = { if (canEdit) selectedDueDay = d },
-                        modifier = Modifier.weight(1f)
+                        onClick = { if (canEdit) selectedDueDay = d }
                     )
                 }
             }
@@ -2450,9 +2781,9 @@ fun ClassSettingsScreen(
                 onClick = {
                     onSaveSettings(
                         settings.copy(
-                            className = className,
-                            schoolYear = schoolYear,
-                            defaultWeeklyKas = weeklyKas.toIntOrNull() ?: 6000,
+                            className = className.trim().ifBlank { settings.className },
+                            schoolYear = schoolYear.trim().ifBlank { settings.schoolYear },
+                            defaultWeeklyKas = (weeklyKas.toIntOrNull() ?: settings.defaultWeeklyKas).coerceAtLeast(1000),
                             defaultDueDay = selectedDueDay,
                             autoReminderEnabled = autoReminder,
                             attendanceSafeThreshold = safeThreshold
@@ -2461,6 +2792,7 @@ fun ClassSettingsScreen(
                 }
             )
         }
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -2468,6 +2800,7 @@ fun ClassSettingsScreen(
 // §22.2 AUDIT LOG AKTIVITAS PERMANEN (IMMUTABLE ADMIN AUDIT LOG)
 // =========================================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ActivityLogsScreen(
     activeUser: UserEntity,
@@ -2489,6 +2822,7 @@ fun ActivityLogsScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -2616,23 +2950,22 @@ fun ActivityLogsScreen(
                         leftStripeColor = stripe,
                         onClick = { onOpenLogDetail(log) }
                     ) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                IxhStatusChip(text = log.category, tone = tone)
-                                IxhStatusChip(text = log.operationType, tone = ChipTone.OUTLINE_YELLOW)
-                                IxhStatusChip(text = log.statusLabel, tone = statusTone)
-                            }
-                            Text(
-                                text = log.timeWib,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = IxhTextSecondary
-                            )
+                            IxhStatusChip(text = log.category, tone = tone)
+                            IxhStatusChip(text = log.operationType, tone = ChipTone.OUTLINE_YELLOW)
+                            IxhStatusChip(text = log.statusLabel, tone = statusTone)
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = log.timeWib,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = LocalIxhDesign.current.resolvedTextSecondary
+                        )
                         Spacer(modifier = Modifier.height(7.dp))
                         Text(
                             text = "${log.actorName} (${log.actorRole}) — ${log.actionTitle}",
@@ -2668,6 +3001,7 @@ fun ActivityLogDetailScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

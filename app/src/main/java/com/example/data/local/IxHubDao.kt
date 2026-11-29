@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -231,4 +232,29 @@ interface IxHubDao {
 
     @Query("DELETE FROM sync_queue")
     suspend fun clearAllSyncQueue()
+
+    @Transaction
+    suspend fun replaceOperationalDataAtomically(
+        users: List<UserEntity>,
+        transactions: List<CashTransactionEntity>,
+        schedules: List<ScheduleEntity>,
+        assignments: List<AssignmentEntity>,
+        announcements: List<AnnouncementEntity>,
+        botTemplates: List<BotTemplateEntity>
+    ) {
+        clearAllUsers()
+        clearAllTransactions()
+        clearAllSchedules()
+        clearAllAssignments()
+        clearAllAnnouncements()
+        if (users.isNotEmpty()) insertUsers(users)
+        if (transactions.isNotEmpty()) insertTransactions(transactions)
+        if (schedules.isNotEmpty()) insertSchedules(schedules)
+        if (assignments.isNotEmpty()) insertAssignments(assignments)
+        if (announcements.isNotEmpty()) insertAnnouncements(announcements)
+        if (botTemplates.isNotEmpty()) {
+            clearAllBotTemplates()
+            insertBotTemplates(botTemplates)
+        }
+    }
 }

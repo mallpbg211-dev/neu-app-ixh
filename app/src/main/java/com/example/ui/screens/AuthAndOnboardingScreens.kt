@@ -83,6 +83,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.PasswordSecurity
@@ -134,11 +136,14 @@ import com.example.ui.theme.IxhYellow
 import com.example.ui.theme.IxhYellowLight
 import com.example.ui.theme.IxhYellowSoft
 import com.example.ui.theme.LocalIxhDesign
+import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.VisualThemeStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
 fun SplashScreen(onFinished: () -> Unit) {
+    val design = LocalIxhDesign.current
     LaunchedEffect(Unit) {
         delay(1200)
         onFinished()
@@ -147,6 +152,7 @@ fun SplashScreen(onFinished: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .ixhBrandGradientBackground(isHeroCard = false)
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -160,8 +166,8 @@ fun SplashScreen(onFinished: () -> Unit) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(18.dp))
-                .background(IxhWhite)
-                .border(2.5.dp, IxhInk, RoundedCornerShape(18.dp))
+                .background(design.resolvedSurface)
+                .border(2.5.dp, design.resolvedOutline, RoundedCornerShape(18.dp))
                 .padding(horizontal = 24.dp, vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -170,12 +176,12 @@ fun SplashScreen(onFinished: () -> Unit) {
                     text = "IX-H HUB 1.0",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = design.resolvedInk
                 )
                 Text(
                     text = "SMPN 1 Bojongsari (Spensari) • Kelas IX-H",
                     style = MaterialTheme.typography.bodySmall,
-                    color = IxhTextSecondary
+                    color = design.resolvedTextSecondary
                 )
             }
         }
@@ -183,7 +189,7 @@ fun SplashScreen(onFinished: () -> Unit) {
         Text(
             text = "Memeriksa sesi & database...",
             style = MaterialTheme.typography.labelMedium,
-            color = IxhInk
+            color = design.resolvedInk
         )
         Spacer(modifier = Modifier.height(8.dp))
         LinearProgressIndicator(
@@ -191,8 +197,8 @@ fun SplashScreen(onFinished: () -> Unit) {
                 .width(160.dp)
                 .height(8.dp)
                 .clip(RoundedCornerShape(4.dp)),
-            color = IxhInk,
-            trackColor = IxhYellowLight
+            color = IxhYellow,
+            trackColor = design.resolvedYellowSoft
         )
     }
 }
@@ -646,7 +652,8 @@ fun LoginScreen(
     onNavigateFirstRunSetup: (() -> Unit)? = null,
     initialUsername: String = "",
     initialPassword: String = "",
-    simulateLoadingDelayMs: Long = 0L
+    simulateLoadingDelayMs: Long = 0L,
+    onAuthenticateCredentials: (suspend (String, String) -> Result<UserEntity>)? = null
 ) {
     val focusManager = LocalFocusManager.current
     val coroutineScope = rememberCoroutineScope()
@@ -746,53 +753,103 @@ fun LoginScreen(
                     errorMessage = "Password wajib diisi."
                     animationTriggerKey++
                 }
-                registeredUsers.isEmpty() -> {
+                registeredUsers.isEmpty() && onAuthenticateCredentials == null -> {
                     errorMessage = "Belum ada akun terdaftar. Buat akun Admin pertama terlebih dahulu."
                     animationTriggerKey++
                 }
                 else -> {
-                    val resolvedUname = rawUname.lowercase()
-                    val account = registeredUsers.firstOrNull {
-                        it.username.equals(resolvedUname, ignoreCase = true)
-                    }
-
-                    val isPasswordValid = if (account != null) {
-                        when {
-                            account.passwordHash.isNotBlank() ->
-                                PasswordSecurity.verifyPassword(account.username, rawPass, account.passwordHash)
-                            account.tempPassword.isNotBlank() ->
-                                rawPass == account.tempPassword
-                            else -> rawPass.length >= 8
-                        }
-                    } else {
-                        false
-                    }
-
-                    if (account == null || !isPasswordValid) {
-                        failedAttempts++
-                        val remaining = (5 - failedAttempts).coerceAtLeast(0)
-                        if (remaining == 0) {
-                            onLockedAccount()
-                        } else {
-                            errorMessage = if (account == null) {
-                                "Username \"$rawUname\" belum terdaftar di IX-H HUB. Sisa percobaan: $remaining"
-                            } else {
-                                "Username atau password salah. Sisa percobaan: $remaining"
-                            }
-                            animationTriggerKey++
-                        }
-                    } else if (!account.isActiveAccount) {
-                        errorMessage = "Akun @${account.username} sedang dinonaktifkan oleh Admin."
+                    focusManager.clearFocus()
+                    if (onAuthenticateCredentials != null) {
+                        isSubmitting = true
+                        loadingProgress = 0.72f
                         animationTriggerKey++
+                        coroutineScope.launch {
+                            if (simulateLoadingDelayMs > 0L) delay(simulateLoadingDelayMs)
+                            val authResult = onAuthenticateCredentials(rawUname, rawPass)
+                            isSubmitting = false
+                            authResult.fold(
+                                onSuccess = { account ->
+                                    successMessage = "Berhasil masuk sebagai ${account.fullName} (${account.role})!"
+                                    animationTriggerKey++
+                                    if (account.mustChangePassword) {
+                                        onStartOnboarding(account.username)
+                                    } else {
+                                        onLoginSuccess(account.username)
+                                    }
+                                },
+                                onFailure = { err ->
+                                    val msg = err.message.orEmpty()
+                                    if (msg.contains("dinonaktifkan", ignoreCase = true)) {
+                                        errorMessage = msg
+                                        animationTriggerKey++
+                                    } else {
+                                        failedAttempts++
+                                        val remaining = (5 - failedAttempts).coerceAtLeast(0)
+                                        if (remaining == 0) {
+                                            onLockedAccount()
+                                        } else {
+                                            errorMessage = if (msg.isNotBlank()) {
+                                                "$msg Sisa percobaan: $remaining"
+                                            } else {
+                                                "Username atau password salah. Sisa percobaan: $remaining"
+                                            }
+                                            animationTriggerKey++
+                                        }
+                                    }
+                                }
+                            )
+                        }
                     } else {
-                        focusManager.clearFocus()
-                        if (simulateLoadingDelayMs > 0L) {
-                            isSubmitting = true
-                            loadingProgress = 0.72f
+                        val resolvedUname = rawUname.lowercase()
+                        val account = registeredUsers.firstOrNull {
+                            it.username.equals(resolvedUname, ignoreCase = true)
+                        }
+
+                        val isPasswordValid = if (account != null) {
+                            when {
+                                account.passwordHash.isNotBlank() ->
+                                    PasswordSecurity.verifyPassword(account.username, rawPass, account.passwordHash)
+                                account.tempPassword.isNotBlank() ->
+                                    PasswordSecurity.constantTimeEquals(rawPass, account.tempPassword)
+                                else -> false
+                            }
+                        } else {
+                            false
+                        }
+
+                        if (account == null || !isPasswordValid) {
+                            failedAttempts++
+                            val remaining = (5 - failedAttempts).coerceAtLeast(0)
+                            if (remaining == 0) {
+                                onLockedAccount()
+                            } else {
+                                errorMessage = if (account == null) {
+                                    "Username \"$rawUname\" belum terdaftar di IX-H HUB. Sisa percobaan: $remaining"
+                                } else {
+                                    "Username atau password salah. Sisa percobaan: $remaining"
+                                }
+                                animationTriggerKey++
+                            }
+                        } else if (!account.isActiveAccount) {
+                            errorMessage = "Akun @${account.username} sedang dinonaktifkan oleh Admin."
                             animationTriggerKey++
-                            coroutineScope.launch {
-                                delay(simulateLoadingDelayMs)
-                                isSubmitting = false
+                        } else {
+                            if (simulateLoadingDelayMs > 0L) {
+                                isSubmitting = true
+                                loadingProgress = 0.72f
+                                animationTriggerKey++
+                                coroutineScope.launch {
+                                    delay(simulateLoadingDelayMs)
+                                    isSubmitting = false
+                                    successMessage = "Berhasil masuk sebagai ${account.fullName} (${account.role})!"
+                                    animationTriggerKey++
+                                    if (account.mustChangePassword) {
+                                        onStartOnboarding(account.username)
+                                    } else {
+                                        onLoginSuccess(account.username)
+                                    }
+                                }
+                            } else {
                                 successMessage = "Berhasil masuk sebagai ${account.fullName} (${account.role})!"
                                 animationTriggerKey++
                                 if (account.mustChangePassword) {
@@ -800,14 +857,6 @@ fun LoginScreen(
                                 } else {
                                     onLoginSuccess(account.username)
                                 }
-                            }
-                        } else {
-                            successMessage = "Berhasil masuk sebagai ${account.fullName} (${account.role})!"
-                            animationTriggerKey++
-                            if (account.mustChangePassword) {
-                                onStartOnboarding(account.username)
-                            } else {
-                                onLoginSuccess(account.username)
                             }
                         }
                     }
@@ -1411,9 +1460,12 @@ internal fun LoginPrimaryMasukButton(
         Text(
             text = if (isLoading) "Memverifikasi..." else text,
             style = MaterialTheme.typography.titleLarge,
-            fontSize = 16.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = IxhCharcoal
+            color = IxhCharcoal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 44.dp)
         )
 
         Box(
@@ -1447,11 +1499,13 @@ fun ForgotPasswordScreen(
     onBackToLogin: () -> Unit,
     onRequestSent: (String) -> Unit
 ) {
+    val design = LocalIxhDesign.current
     var uname by remember { mutableStateOf("") }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
@@ -1467,6 +1521,7 @@ fun ForgotPasswordScreen(
         Text(
             text = "Reset dilakukan oleh Admin Kelas",
             style = MaterialTheme.typography.titleLarge,
+            color = design.resolvedInk,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1474,28 +1529,36 @@ fun ForgotPasswordScreen(
             text = "Masukkan username akun Anda. Permintaan reset password akan diteruskan ke Admin IX-H.",
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
-            color = IxhTextSecondary,
+            color = design.resolvedTextSecondary,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(14.dp))
+        val cleanUname = uname.trim()
+        val unameError = when {
+            uname.isNotEmpty() && cleanUname.contains(" ") -> "Username tidak boleh mengandung spasi."
+            uname.isNotEmpty() && cleanUname.contains("@") -> "Masukkan username saja tanpa '@'."
+            uname.isNotEmpty() && cleanUname.length < 3 -> "Username minimal 3 karakter."
+            else -> null
+        }
         IxhTextField(
             value = uname,
             onValueChange = { uname = it },
             placeholder = "Masukkan username Anda",
             leadingIcon = Icons.Outlined.Person,
-            isValid = uname.trim().length >= 3,
+            isValid = cleanUname.length >= 3 && unameError == null,
+            errorMessage = unameError,
             testTag = "forgot_password_username_input"
         )
         Spacer(modifier = Modifier.height(12.dp))
         IxhPrimaryButton(
             text = "Kirim Permintaan ke Admin",
             icon = Icons.AutoMirrored.Outlined.Send,
-            enabled = uname.trim().length >= 3,
-            onClick = { onRequestSent(uname.trim()) }
+            enabled = cleanUname.length >= 3 && unameError == null,
+            onClick = { onRequestSent(cleanUname) }
         )
         Spacer(modifier = Modifier.height(16.dp))
         IxhCard {
-            Text("Alur Reset Password", style = MaterialTheme.typography.titleMedium)
+            Text("Alur Reset Password", style = MaterialTheme.typography.titleMedium, color = design.resolvedInk)
             Spacer(modifier = Modifier.height(8.dp))
             listOf(
                 Triple("1", "Ajukan permintaan", "Admin menerima permintaan reset akun"),
@@ -1511,31 +1574,42 @@ fun ForgotPasswordScreen(
                             .size(28.dp)
                             .clip(CircleShape)
                             .background(IxhYellow)
-                            .border(1.5.dp, IxhInk, CircleShape),
+                            .border(1.5.dp, design.resolvedOutline, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(num, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(num, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = IxhInk)
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
-                        Text(t, style = MaterialTheme.typography.titleSmall)
-                        Text(sub, style = MaterialTheme.typography.bodySmall, color = IxhTextSecondary)
+                        Text(t, style = MaterialTheme.typography.titleSmall, color = design.resolvedInk)
+                        Text(sub, style = MaterialTheme.typography.bodySmall, color = design.resolvedTextSecondary)
                     }
                 }
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
         IxhSecondaryButton(text = "Kembali ke Login", onClick = onBackToLogin)
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
 @Composable
 fun LockedAccountScreen(onBackToLogin: () -> Unit, onContactAdmin: () -> Unit) {
+    val design = LocalIxhDesign.current
+    var remainingSeconds by remember { mutableIntStateOf(300) }
+    LaunchedEffect(Unit) {
+        while (remainingSeconds > 0) {
+            delay(1000L)
+            remainingSeconds--
+        }
+    }
+    val countdownLabel = "%02d:%02d".format(remainingSeconds / 60, remainingSeconds % 60)
     val bannerShape = RoundedCornerShape(topStart = 26.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 28.dp)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
+            .verticalScroll(rememberScrollState())
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -1543,10 +1617,16 @@ fun LockedAccountScreen(onBackToLogin: () -> Unit, onContactAdmin: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .neubrutalShadow(cornerRadius = 22.dp, offsetX = 3.2.dp, offsetY = 4.4.dp)
+                .neubrutalShadow(
+                    enabled = !design.isGlass,
+                    cornerRadius = 22.dp,
+                    offsetX = 3.2.dp,
+                    offsetY = 4.4.dp,
+                    shadowColor = design.resolvedShadowColor
+                )
                 .clip(bannerShape)
-                .background(IxhYellowLight)
-                .border(2.5.dp, IxhInk, bannerShape)
+                .background(design.resolvedYellowSoft)
+                .border(2.5.dp, design.resolvedOutline, bannerShape)
                 .padding(20.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -1557,42 +1637,66 @@ fun LockedAccountScreen(onBackToLogin: () -> Unit, onContactAdmin: () -> Unit) {
             text = "Akun Dikunci Sementara",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.ExtraBold,
-            color = IxhInk
+            color = design.resolvedInk,
+            textAlign = TextAlign.Center
         )
         Text(
             text = "Terlalu banyak percobaan login yang gagal.",
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
-            color = IxhTextSecondary
+            color = design.resolvedTextSecondary,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(18.dp))
         Box(
             modifier = Modifier
                 .size(116.dp)
-                .neubrutalShadow(cornerRadius = 58.dp, offsetX = 2.8.dp, offsetY = 3.8.dp)
+                .neubrutalShadow(
+                    enabled = !design.isGlass,
+                    cornerRadius = 58.dp,
+                    offsetX = 2.8.dp,
+                    offsetY = 3.8.dp,
+                    shadowColor = design.resolvedShadowColor
+                )
                 .clip(CircleShape)
-                .background(IxhWhite)
+                .background(design.resolvedSurface)
                 .border(4.dp, IxhRed, CircleShape)
-                .border(2.dp, IxhInk, CircleShape),
+                .border(2.dp, design.resolvedOutline, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("05:00", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = IxhInk)
-                Text("jeda keamanan", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = IxhTextSecondary)
+                Text(
+                    text = countdownLabel,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (remainingSeconds == 0) design.resolvedSuccessText else design.resolvedInk
+                )
+                Text(
+                    text = if (remainingSeconds == 0) "siap dicoba" else "jeda keamanan",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = design.resolvedTextSecondary
+                )
             }
         }
         Spacer(modifier = Modifier.height(22.dp))
         IxhPrimaryButton(text = "Hubungi Admin Kelas", onClick = onContactAdmin)
         Spacer(modifier = Modifier.height(10.dp))
-        IxhSecondaryButton(text = "Kembali ke Login", onClick = onBackToLogin)
+        IxhSecondaryButton(
+            text = if (remainingSeconds == 0) "Kembali ke Login" else "Tunggu $countdownLabel / Kembali",
+            onClick = onBackToLogin
+        )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
 @Composable
 fun OnboardingFirstLoginScreen(
     username: String,
-    onFinishOnboarding: () -> Unit
+    onFinishOnboarding: () -> Unit,
+    onSaveOnboardingData: ((newPassword: String, waConsent: Boolean) -> Unit)? = null
 ) {
+    val design = LocalIxhDesign.current
     var step by remember { mutableIntStateOf(0) }
     var newPass by remember { mutableStateOf("") }
     var confirmPass by remember { mutableStateOf("") }
@@ -1603,6 +1707,7 @@ fun OnboardingFirstLoginScreen(
         modifier = Modifier
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
@@ -1619,10 +1724,16 @@ fun OnboardingFirstLoginScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .neubrutalShadow(cornerRadius = 18.dp, offsetX = 2.6.dp, offsetY = 3.6.dp)
+                        .neubrutalShadow(
+                            enabled = !design.isGlass,
+                            cornerRadius = 18.dp,
+                            offsetX = 2.6.dp,
+                            offsetY = 3.6.dp,
+                            shadowColor = design.resolvedShadowColor
+                        )
                         .clip(mascotBoxShape)
-                        .background(IxhYellowLight)
-                        .border(2.3.dp, IxhInk, mascotBoxShape)
+                        .background(design.resolvedYellowSoft)
+                        .border(2.3.dp, design.resolvedOutline, mascotBoxShape)
                         .padding(14.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1635,12 +1746,12 @@ fun OnboardingFirstLoginScreen(
                             text = if (passVisible) "Password terlihat: Blob menutup mata" else "Password tersembunyi: mata terbuka",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = IxhInk
+                            color = design.resolvedInk
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("PASSWORD BARU", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = IxhInk)
+                Text("PASSWORD BARU", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = design.resolvedInk)
                 Spacer(modifier = Modifier.height(4.dp))
                 IxhPasswordField(
                     value = newPass,
@@ -1650,7 +1761,7 @@ fun OnboardingFirstLoginScreen(
                     placeholder = "Minimal 8 karakter (huruf & angka)"
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Text("KONFIRMASI PASSWORD", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = IxhInk)
+                Text("KONFIRMASI PASSWORD", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = design.resolvedInk)
                 Spacer(modifier = Modifier.height(4.dp))
                 IxhPasswordField(
                     value = confirmPass,
@@ -1701,33 +1812,66 @@ fun OnboardingFirstLoginScreen(
                         ) {
                             IxhCircleIcon(icon = ic, hasBorder = true, size = 30.dp)
                             Spacer(modifier = Modifier.width(10.dp))
-                            Text(desc, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = IxhInk)
+                            Text(desc, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = design.resolvedInk)
                         }
                     }
                 }
                 IxhOrganicWaveDivider()
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 8.dp)
-                ) {
-                    Checkbox(
-                        checked = waConsentChecked,
-                        onCheckedChange = { waConsentChecked = it },
-                        colors = CheckboxDefaults.colors(checkedColor = IxhYellow, checkmarkColor = IxhInk)
-                    )
-                    Text(
-                        "Saya menyetujui penggunaan nomor WhatsApp untuk informasi kelas IX-H.",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = IxhInk
-                    )
-                }
+                IxhNeubrutalCheckbox(
+                    checked = waConsentChecked,
+                    onCheckedChange = { waConsentChecked = it },
+                    label = "Saya menyetujui penggunaan nomor WhatsApp untuk informasi kelas IX-H.",
+                    modifier = Modifier.padding(vertical = 6.dp)
+                )
                 IxhPrimaryButton(
                     text = "Setuju & Masuk ke Beranda",
                     enabled = waConsentChecked,
-                    onClick = onFinishOnboarding
+                    onClick = {
+                        if (onSaveOnboardingData != null) {
+                            onSaveOnboardingData(newPass, waConsentChecked)
+                        } else {
+                            onFinishOnboarding()
+                        }
+                    }
                 )
             }
         }
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Preview(name = "Login Screen • Light", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun LoginScreenPreview() {
+    MyApplicationTheme(visualStyle = VisualThemeStyle.NEUBRUTALISM, darkTheme = false) {
+        LoginScreen(
+            onLoginSuccess = {},
+            onForgotPassword = {},
+            onLockedAccount = {},
+            onStartOnboarding = {},
+            initialUsername = "ahmad.admin"
+        )
+    }
+}
+
+@Preview(name = "First Run Admin Setup", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun FirstRunAdminSetupScreenPreview() {
+    MyApplicationTheme(visualStyle = VisualThemeStyle.NEUBRUTALISM, darkTheme = false) {
+        FirstRunAdminSetupScreen(
+            onCreateFirstAdmin = { _, _, _, _, _, _ -> },
+            onSetupCompleted = {}
+        )
+    }
+}
+
+@Preview(name = "Onboarding First Login", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+fun OnboardingFirstLoginScreenPreview() {
+    MyApplicationTheme(visualStyle = VisualThemeStyle.NEUBRUTALISM, darkTheme = false) {
+        OnboardingFirstLoginScreen(
+            username = "citra.lestari",
+            onFinishOnboarding = {}
+        )
     }
 }
