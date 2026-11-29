@@ -1856,21 +1856,21 @@ fun SettingsSecurityScreen(
             value = oldPass,
             onValueChange = { oldPass = it; errorMsg = null },
             passwordVisible = oldVisible,
-            onToggleVisibility = { oldVisible = !oldVisible },
+            onTogglePasswordVisible = { oldVisible = !oldVisible },
             placeholder = "Password Saat Ini"
         )
         IxhPasswordField(
             value = newPass,
             onValueChange = { newPass = it; errorMsg = null },
             passwordVisible = newVisible,
-            onToggleVisibility = { newVisible = !newVisible },
+            onTogglePasswordVisible = { newVisible = !newVisible },
             placeholder = "Password Baru (Min. 8 karakter huruf & angka)"
         )
         IxhPasswordField(
             value = confirmPass,
             onValueChange = { confirmPass = it; errorMsg = null },
             passwordVisible = confirmVisible,
-            onToggleVisibility = { confirmVisible = !confirmVisible },
+            onTogglePasswordVisible = { confirmVisible = !confirmVisible },
             placeholder = "Ulangi Password Baru"
         )
 
@@ -2010,7 +2010,7 @@ fun SettingsVpsSyncScreen(
             onValueChange = { if (isAdmin) baseUrl = it },
             label = "Endpoint URL Server VPS",
             placeholder = "Contoh: https://api.ixh-spensari.my.id/v1",
-            readOnly = !isAdmin,
+            enabled = isAdmin,
             testTag = "vps_url_input"
         )
 
@@ -2019,7 +2019,7 @@ fun SettingsVpsSyncScreen(
             onValueChange = { if (isAdmin) apiKey = it },
             label = "Bearer Token / API Key VPS",
             placeholder = "Masukkan bearer token VPS",
-            readOnly = !isAdmin,
+            enabled = isAdmin,
             visualTransformation = PasswordVisualTransformation(),
             testTag = "vps_token_input"
         )
