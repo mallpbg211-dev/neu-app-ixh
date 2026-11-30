@@ -1998,7 +1998,7 @@ fun SettingsAppearanceScreen(
                             }
                         }
                     },
-                    testTag = "glass_effect_toggle"
+                    modifier = Modifier.testTag("glass_effect_toggle")
                 )
             }
         }
