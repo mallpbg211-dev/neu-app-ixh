@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,22 +28,30 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,8 +69,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.AssignmentEntity
 import com.example.data.local.ScheduleEntity
+import com.example.data.local.TaskDeadlineUtils
+import com.example.data.local.TaskUrgencyLevel
 import com.example.data.local.UserEntity
 import com.example.data.local.UserRole
+import java.util.TimeZone
 import com.example.ui.components.BlobMascotState
 import com.example.ui.components.ChipTone
 import com.example.ui.components.IxhAlertBanner
@@ -70,7 +84,9 @@ import com.example.ui.components.IxhNeubrutalToggle
 import com.example.ui.components.IxhOrganicModuleBanner
 import com.example.ui.components.IxhOrganicWaveDivider
 import com.example.ui.components.IxhPrimaryButton
+import com.example.ui.components.IxhReminderReliabilityCard
 import com.example.ui.components.IxhSculptedFab
+import com.example.ui.components.rememberNotificationPermissionRequester
 import com.example.ui.components.IxhSculptedFilterChip
 import com.example.ui.components.IxhSculptedSectionHeader
 import com.example.ui.components.IxhSecondaryButton
@@ -85,6 +101,7 @@ import com.example.ui.components.neubrutalShadow
 import com.example.ui.theme.IxhAmber
 import com.example.ui.theme.IxhAmberBg
 import com.example.ui.theme.IxhBlue
+import com.example.ui.theme.IxhBlueBg
 import com.example.ui.theme.IxhBorder
 import com.example.ui.theme.IxhCream
 import com.example.ui.theme.IxhGreen
@@ -124,7 +141,7 @@ fun ScheduleMainTabScreen(
         "Jum" to "Jumat",
         "Sab" to "Sabtu"
     )
-    var showOfflinePreview by remember { mutableStateOf(false) }
+    val design = LocalIxhDesign.current
     val daySchedules = schedules.filter { it.dayCode == selectedDayCode }
     val selectedDayFullName = days.firstOrNull { it.first == selectedDayCode }?.second ?: selectedDayCode
 
@@ -152,34 +169,21 @@ fun ScheduleMainTabScreen(
             subtitle = "Hari $selectedDayFullName • ${daySchedules.count { !it.isBreak }} Mata Pelajaran",
             iconType = IxhSystemIconType.JADWAL,
             trailingContent = {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button) {
+                            onNavigate(AppScreenRoute.ACADEMIC_CALENDAR)
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     IxhStatusChip(
                         text = "Kalender",
-                        tone = ChipTone.OUTLINE_YELLOW,
-                        modifier = Modifier.clickable {
-                            onNavigate(AppScreenRoute.ACADEMIC_CALENDAR)
-                        }
-                    )
-                    IxhStatusChip(
-                        text = if (showOfflinePreview) "Online" else "Offline UI",
-                        tone = ChipTone.NEUTRAL,
-                        modifier = Modifier.clickable { showOfflinePreview = !showOfflinePreview }
+                        tone = ChipTone.OUTLINE_YELLOW
                     )
                 }
             }
         )
-
-        if (showOfflinePreview) {
-            IxhAlertBanner(
-                title = "Mode Offline-First Aktif — Jadwal Lokal Room",
-                text = "Jadwal pelajaran tetap dapat diakses tanpa koneksi internet karena tersimpan di database lokal perangkat.",
-                tone = ChipTone.YELLOW,
-                icon = Icons.Outlined.WifiOff
-            )
-        }
 
         // 6-Day Selector Pill Bar (Senin - Sabtu) with active lesson badge count & sculpted shape
         Row(
@@ -193,18 +197,19 @@ fun ScheduleMainTabScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .then(
-                            if (isSelected) Modifier.neubrutalShadow(cornerRadius = 14.dp, offsetX = 2.dp, offsetY = 3.dp)
+                            if (isSelected) Modifier.neubrutalShadow(enabled = !design.isGlass, cornerRadius = 14.dp, offsetX = 2.dp, offsetY = 3.dp, shadowColor = design.resolvedShadowColor)
                             else Modifier
                         )
                         .clip(dayShape)
-                        .background(if (isSelected) IxhYellow else IxhWhite)
+                        .background(if (isSelected) IxhYellow else design.resolvedSurface)
                         .border(
                             width = if (isSelected) 2.3.dp else 1.8.dp,
-                            color = IxhInk,
+                            color = design.resolvedOutline,
                             shape = dayShape
                         )
-                        .clickable { onSelectDay(code) }
+                        .clickable(role = Role.Tab) { onSelectDay(code) }
                         .testTag("schedule_day_$code"),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -213,7 +218,7 @@ fun ScheduleMainTabScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(4.dp)
-                                .background(IxhInk)
+                                .background(design.resolvedOutline)
                         )
                     }
                     Column(
@@ -224,14 +229,14 @@ fun ScheduleMainTabScreen(
                             text = code,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = if (isSelected) IxhInk else design.resolvedInk
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "$lessonCountForDay mapel",
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (isSelected) IxhInk else IxhTextSecondary
+                            color = if (isSelected) IxhInk else design.resolvedTextSecondary
                         )
                     }
                 }
@@ -263,12 +268,12 @@ fun ScheduleMainTabScreen(
                             text = "Pengingat Malam Hari • 20.00 WIB",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = design.resolvedInk
                         )
                         Text(
                             text = "Siapkan buku & perlengkapan esok hari",
                             style = MaterialTheme.typography.bodySmall,
-                            color = IxhTextSecondary
+                            color = design.resolvedTextSecondary
                         )
                     }
                 }
@@ -276,7 +281,7 @@ fun ScheduleMainTabScreen(
                     text = "Atur →",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = design.resolvedInk
                 )
             }
         }
@@ -318,15 +323,15 @@ fun ScheduleMainTabScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isOngoing) IxhInk else IxhYellowLight)
-                                    .border(1.8.dp, IxhInk, RoundedCornerShape(8.dp))
+                                    .background(if (isOngoing) IxhInk else design.resolvedYellowSoft)
+                                    .border(1.8.dp, design.resolvedOutline, RoundedCornerShape(8.dp))
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = item.startTime,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (isOngoing) IxhYellow else IxhInk
+                                    color = if (isOngoing) IxhYellow else design.resolvedInk
                                 )
                             }
                             Spacer(modifier = Modifier.height(2.dp))
@@ -334,7 +339,7 @@ fun ScheduleMainTabScreen(
                                 text = item.endTime,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = IxhTextSecondary
+                                color = design.resolvedTextSecondary
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Box(
@@ -343,19 +348,19 @@ fun ScheduleMainTabScreen(
                                     .clip(CircleShape)
                                     .background(
                                         when {
-                                            item.isBreak -> IxhSurfaceMuted
+                                            item.isBreak -> design.resolvedSurfaceMuted
                                             isOngoing -> IxhYellow
                                             else -> IxhBlue
                                         }
                                     )
-                                    .border(2.2.dp, IxhInk, CircleShape)
+                                    .border(2.2.dp, design.resolvedOutline, CircleShape)
                             )
                             if (idx < daySchedules.lastIndex) {
                                 Box(
                                     modifier = Modifier
                                         .width(2.5.dp)
                                         .weight(1f)
-                                        .background(IxhInk)
+                                        .background(design.resolvedOutline)
                                 )
                             }
                         }
@@ -378,7 +383,7 @@ fun ScheduleMainTabScreen(
                                             text = "ISTIRAHAT • ${item.subject}",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = IxhTextSecondary
+                                            color = design.resolvedTextSecondary
                                         )
                                         IxhStatusChip(text = "${item.startTime}–${item.endTime}", tone = ChipTone.NEUTRAL)
                                     }
@@ -404,7 +409,7 @@ fun ScheduleMainTabScreen(
                                             text = "Detail →",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = IxhInk
+                                            color = design.resolvedInk
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -412,12 +417,12 @@ fun ScheduleMainTabScreen(
                                         text = item.subject,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = IxhInk
+                                        color = design.resolvedInk
                                     )
                                     Text(
                                         text = "${item.teacher} • ${item.room}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = IxhTextSecondary
+                                        color = design.resolvedTextSecondary
                                     )
                                     if (item.notes.isNotBlank()) {
                                         Spacer(modifier = Modifier.height(4.dp))
@@ -693,19 +698,26 @@ fun ScheduleDetailScreen(
     if (showDeleteConfirm && schedule != null && onDeleteSchedule != null) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
+            shape = RoundedCornerShape(28.dp),
             containerColor = design.resolvedSurface,
             title = { Text("Hapus Jadwal?", fontWeight = FontWeight.ExtraBold, color = design.resolvedInk) },
             text = { Text("Slot pelajaran '${schedule.subject}' (${schedule.dayCode}) akan dihapus dari jadwal kelas.", color = design.resolvedInk) },
             confirmButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false
-                    onDeleteSchedule(schedule.id)
-                }) {
-                    Text("Ya, Hapus", color = IxhRed, fontWeight = FontWeight.ExtraBold)
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeleteSchedule(schedule.id)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Ya, Hapus", color = design.resolvedErrorText, fontWeight = FontWeight.ExtraBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
+                TextButton(
+                    onClick = { showDeleteConfirm = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Batal", color = design.resolvedInk)
                 }
             }
@@ -716,12 +728,17 @@ fun ScheduleDetailScreen(
 @Composable
 fun ScheduleNightReminderScreen(
     defaultTimeWib: String,
+    defaultEnabled: Boolean = true,
     onSave: (Boolean, String) -> Unit,
     onBack: () -> Unit
 ) {
-    var enabled by remember { mutableStateOf(true) }
-    var selectedTime by remember { mutableStateOf(defaultTimeWib) }
+    val design = LocalIxhDesign.current
+    var enabled by remember(defaultEnabled) { mutableStateOf(defaultEnabled) }
+    var selectedTime by remember(defaultTimeWib) { mutableStateOf(defaultTimeWib) }
     val timeOptions = listOf("19.00 WIB", "19.30 WIB", "20.00 WIB", "20.30 WIB")
+    val requestPermissionAndSave = rememberNotificationPermissionRequester {
+        onSave(enabled, selectedTime)
+    }
 
     Column(
         modifier = Modifier
@@ -745,12 +762,12 @@ fun ScheduleNightReminderScreen(
                         text = "Aktifkan Pengingat Malam",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhInk
+                        color = design.resolvedInk
                     )
                     Text(
                         text = "Kirim pengingat jadwal esok hari setiap malam (Minggu–Jumat)",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhTextSecondary
+                        color = design.resolvedTextSecondary
                     )
                 }
                 IxhNeubrutalToggle(checked = enabled, onCheckedChange = { enabled = it })
@@ -772,12 +789,14 @@ fun ScheduleNightReminderScreen(
             }
         }
 
+        IxhReminderReliabilityCard()
+
         IxhOrganicWaveDivider()
 
         Text(
             text = "CONTOH NOTIFIKASI MALAM INI",
             style = MaterialTheme.typography.labelSmall,
-            color = IxhTextSecondary
+            color = design.resolvedTextSecondary
         )
         IxhCard(
             backgroundColor = IxhYellowLight,
@@ -787,20 +806,23 @@ fun ScheduleNightReminderScreen(
                 text = "IX-H Hub • $selectedTime",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = IxhInk
+                color = design.resolvedInk
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Pengingat otomatis: Periksa daftar mata pelajaran dan perlengkapan kelas IX-H untuk esok hari.",
                 style = MaterialTheme.typography.bodySmall,
-                color = IxhInk
+                color = design.resolvedInk
             )
         }
 
         IxhPrimaryButton(
             text = "Simpan Pengingat",
-            onClick = { onSave(enabled, selectedTime) }
+            onClick = {
+                if (enabled) requestPermissionAndSave() else onSave(false, selectedTime)
+            }
         )
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
@@ -895,7 +917,15 @@ fun AcademicCalendarScreen(
                 mascotState = BlobMascotState.IDLE
             )
         } else {
+            val calDesign = LocalIxhDesign.current
             assignments.forEach { task ->
+                val eval = TaskDeadlineUtils.evaluateAssignment(task)
+                val chipTone = when (eval.urgency) {
+                    TaskUrgencyLevel.SELESAI -> ChipTone.GREEN
+                    TaskUrgencyLevel.MENDESAK -> ChipTone.RED
+                    TaskUrgencyLevel.SEDANG -> ChipTone.YELLOW
+                    TaskUrgencyLevel.NORMAL -> ChipTone.BLUE
+                }
                 IxhCard(backgroundColor = IxhWhite) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -907,17 +937,18 @@ fun AcademicCalendarScreen(
                                 text = "${task.subject} — ${task.title}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = IxhInk
+                                color = calDesign.resolvedInk
                             )
                             Text(
                                 text = "Tenggat: ${task.deadlineLabel}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IxhTextSecondary
+                                color = calDesign.resolvedTextSecondary
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         IxhStatusChip(
-                            text = if (task.isCompleted) "Selesai" else "${task.daysRemaining}h lagi",
-                            tone = if (task.isCompleted) ChipTone.GREEN else ChipTone.YELLOW
+                            text = eval.chipLabel,
+                            tone = chipTone
                         )
                     }
                 }
@@ -948,7 +979,9 @@ fun TasksMainTabScreen(
     val totalTasks = assignments.size
     val completedTasks = assignments.count { it.isCompleted }
     val upcomingTasks = (totalTasks - completedTasks).coerceAtLeast(0)
-    val urgentTasks = assignments.count { !it.isCompleted && it.daysRemaining <= 1 }
+    val urgentTasks = assignments.count {
+        !it.isCompleted && TaskDeadlineUtils.evaluateAssignment(it).urgency == TaskUrgencyLevel.MENDESAK
+    }
     val progressPct = if (totalTasks > 0) (completedTasks * 100) / totalTasks else 0
 
     val filtered = assignments.filter {
@@ -1070,17 +1103,25 @@ fun TasksMainTabScreen(
                 )
             } else {
                 filtered.forEach { task ->
-                    val stripeColor = when {
-                        task.isCompleted -> IxhGreen
-                        task.daysRemaining <= 1 -> IxhRed
-                        task.daysRemaining in 2..3 -> IxhAmber
-                        else -> IxhBlue
+                    val eval = TaskDeadlineUtils.evaluateAssignment(task)
+                    val stripeColor = when (eval.urgency) {
+                        TaskUrgencyLevel.SELESAI -> IxhGreen
+                        TaskUrgencyLevel.MENDESAK -> IxhRed
+                        TaskUrgencyLevel.SEDANG -> IxhAmber
+                        TaskUrgencyLevel.NORMAL -> IxhBlue
                     }
-                    val (badgeLabel, badgeTone) = when {
-                        task.isCompleted -> "Selesai ✓" to ChipTone.GREEN
-                        task.daysRemaining <= 1 -> "Mendesak (≤1 hari)" to ChipTone.RED
-                        task.daysRemaining in 2..3 -> "${task.daysRemaining} hari lagi" to ChipTone.YELLOW
-                        else -> "${task.daysRemaining} hari lagi" to ChipTone.BLUE
+                    val (badgeLabel, badgeTone) = when (eval.urgency) {
+                        TaskUrgencyLevel.SELESAI -> "Selesai ✓" to ChipTone.GREEN
+                        TaskUrgencyLevel.MENDESAK -> {
+                            val label = when {
+                                eval.isOverdue -> "Terlewat"
+                                eval.isDueToday -> "Hari ini"
+                                else -> "Mendesak (1 hari)"
+                            }
+                            label to ChipTone.RED
+                        }
+                        TaskUrgencyLevel.SEDANG -> eval.chipLabel to ChipTone.YELLOW
+                        TaskUrgencyLevel.NORMAL -> eval.chipLabel to ChipTone.BLUE
                     }
 
                     IxhCard(
@@ -1099,7 +1140,7 @@ fun TasksMainTabScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = LocalIxhDesign.current.resolvedTextSecondary,
                                 modifier = Modifier.weight(1f),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1110,7 +1151,7 @@ fun TasksMainTabScreen(
                             text = task.title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk,
+                            color = LocalIxhDesign.current.resolvedInk,
                             textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -1122,13 +1163,15 @@ fun TasksMainTabScreen(
                             Text(
                                 text = "Tenggat: ${task.deadlineLabel}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IxhTextSecondary
+                                color = LocalIxhDesign.current.resolvedTextSecondary
                             )
                             Box(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onToggleComplete(task) }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                    .clickable(role = Role.Button) { onToggleComplete(task) }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = if (task.isCompleted) "Buka Kembali" else "✓ Tandai Selesai",
@@ -1159,21 +1202,25 @@ fun TasksMainTabScreen(
     }
 
     if (showColorInfoSheet) {
+        val design = LocalIxhDesign.current
         ModalBottomSheet(
             onDismissRequest = { showColorInfoSheet = false },
-            containerColor = IxhWhite
+            containerColor = design.resolvedSurface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = "Arti Warna Garis Tugas",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = design.resolvedInk
                 )
                 ColorLegendRow(IxhRed, "Merah (Mendesak)", "Tenggat ≤ 1 hari (besok atau hari ini)")
                 ColorLegendRow(IxhAmber, "Kuning (Dekat)", "Tenggat 2–3 hari lagi")
@@ -1216,6 +1263,7 @@ private fun TaskKpiMiniCard(label: String, value: String, bg: Color, modifier: M
 
 @Composable
 private fun ColorLegendRow(color: Color, title: String, desc: String) {
+    val design = LocalIxhDesign.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
@@ -1230,12 +1278,12 @@ private fun ColorLegendRow(color: Color, title: String, desc: String) {
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = IxhInk
+                color = design.resolvedInk
             )
             Text(
                 text = desc,
                 style = MaterialTheme.typography.bodySmall,
-                color = IxhTextSecondary
+                color = design.resolvedTextSecondary
             )
         }
     }
@@ -1246,8 +1294,14 @@ fun TaskDetailScreen(
     assignment: AssignmentEntity?,
     onToggleComplete: (AssignmentEntity) -> Unit,
     onDownloadToast: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    canManage: Boolean = false,
+    onEdit: (() -> Unit)? = null,
+    onDelete: ((Int) -> Unit)? = null
 ) {
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    val detailDesign = LocalIxhDesign.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1266,6 +1320,13 @@ fun TaskDetailScreen(
                 mascotState = BlobMascotState.IDLE
             )
         } else {
+            val eval = TaskDeadlineUtils.evaluateAssignment(assignment)
+            val detailTone = when (eval.urgency) {
+                TaskUrgencyLevel.SELESAI -> ChipTone.GREEN
+                TaskUrgencyLevel.MENDESAK -> ChipTone.RED
+                TaskUrgencyLevel.SEDANG -> ChipTone.YELLOW
+                TaskUrgencyLevel.NORMAL -> ChipTone.BLUE
+            }
             IxhCard(
                 backgroundColor = if (assignment.isCompleted) IxhGreenBg else IxhYellowLight,
                 borderColor = IxhInk,
@@ -1283,8 +1344,8 @@ fun TaskDetailScreen(
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     IxhStatusChip(
-                        text = if (assignment.isCompleted) "Selesai ✓" else "Tenggat ${assignment.daysRemaining} hari",
-                        tone = if (assignment.isCompleted) ChipTone.GREEN else if (assignment.daysRemaining <= 1) ChipTone.RED else ChipTone.YELLOW
+                        text = eval.chipLabel,
+                        tone = detailTone
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -1292,12 +1353,12 @@ fun TaskDetailScreen(
                     text = assignment.title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = detailDesign.resolvedInk
                 )
                 Text(
                     text = "Guru: ${assignment.teacher} • Batas: ${assignment.deadlineLabel}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = IxhTextSecondary
+                    color = detailDesign.resolvedTextSecondary
                 )
             }
 
@@ -1305,13 +1366,13 @@ fun TaskDetailScreen(
                 Text(
                     text = "DESKRIPSI & INSTRUKSI TUGAS",
                     style = MaterialTheme.typography.labelSmall,
-                    color = IxhTextSecondary
+                    color = detailDesign.resolvedTextSecondary
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = assignment.description,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = IxhInk
+                    color = detailDesign.resolvedInk
                 )
             }
 
@@ -1338,19 +1399,19 @@ fun TaskDetailScreen(
                                     text = assignment.attachmentName,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = IxhInk
+                                    color = detailDesign.resolvedInk
                                 )
                                 Text(
                                     text = "Lampiran PDF • ${assignment.attachmentSize}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = IxhTextSecondary
+                                    color = detailDesign.resolvedTextSecondary
                                 )
                             }
                         }
                         Icon(
                             imageVector = Icons.Outlined.Download,
                             contentDescription = "Unduh PDF",
-                            tint = IxhInk
+                            tint = detailDesign.resolvedInk
                         )
                     }
                 }
@@ -1360,24 +1421,176 @@ fun TaskDetailScreen(
                 text = if (assignment.isCompleted) "Buka Kembali Status Tugas" else "✓ Tandai Selesai",
                 onClick = { onToggleComplete(assignment) }
             )
+
+            if (canManage && (onEdit != null || onDelete != null)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (onEdit != null) {
+                        IxhSecondaryButton(
+                            text = "Edit Tugas",
+                            onClick = onEdit,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (onDelete != null) {
+                        IxhSecondaryButton(
+                            text = "Hapus Tugas",
+                            icon = Icons.Outlined.DeleteOutline,
+                            isDanger = true,
+                            onClick = { showDeleteConfirm = true },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showDeleteConfirm && assignment != null && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = detailDesign.resolvedSurface,
+            title = {
+                Text("Hapus Tugas?", fontWeight = FontWeight.ExtraBold, color = detailDesign.resolvedInk)
+            },
+            text = {
+                Text(
+                    "Tugas '${assignment.title}' dan pengingat H-1 terkait akan dihapus.",
+                    color = detailDesign.resolvedTextSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDelete(assignment.id)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Ya, Hapus", color = detailDesign.resolvedErrorText, fontWeight = FontWeight.ExtraBold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteConfirm = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Batal", color = detailDesign.resolvedInk)
+                }
+            }
+        )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskFormScreen(
     onSave: (title: String, subject: String, teacher: String, deadlineLabel: String, daysRemaining: Int, description: String, reminderEnabled: Boolean) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    existingAssignment: AssignmentEntity? = null
 ) {
-    var title by remember { mutableStateOf("") }
-    var subject by remember { mutableStateOf("") }
-    var teacher by remember { mutableStateOf("") }
-    var deadlineLabel by remember { mutableStateOf("Besok • 23:59 WIB") }
-    var daysRemaining by remember { mutableIntStateOf(2) }
-    var description by remember { mutableStateOf("") }
-    var reminderOn by remember { mutableStateOf(true) }
+    val design = LocalIxhDesign.current
+    val taskTimeZone = remember { TimeZone.getDefault() }
 
+    val initialDueParts = remember(existingAssignment?.id, existingAssignment?.deadlineLabel) {
+        val parsed = existingAssignment?.deadlineLabel?.let {
+            TaskDeadlineUtils.parseDeadlineMillis(it, fallbackTimeZone = taskTimeZone)
+        }
+        if (parsed != null) {
+            val cal = java.util.Calendar.getInstance(taskTimeZone).apply { timeInMillis = parsed }
+            Triple(
+                TaskDeadlineUtils.toUtcPickerMillis(
+                    cal.get(java.util.Calendar.YEAR),
+                    cal.get(java.util.Calendar.MONTH),
+                    cal.get(java.util.Calendar.DAY_OF_MONTH)
+                ),
+                cal.get(java.util.Calendar.HOUR_OF_DAY),
+                cal.get(java.util.Calendar.MINUTE)
+            )
+        } else {
+            Triple(
+                TaskDeadlineUtils.defaultDeadlineUtcPickerMillis(timeZone = taskTimeZone, daysAhead = 1),
+                23,
+                59
+            )
+        }
+    }
+
+    var title by remember(existingAssignment?.id) { mutableStateOf(existingAssignment?.title ?: "") }
+    var subject by remember(existingAssignment?.id) { mutableStateOf(existingAssignment?.subject ?: "") }
+    var teacher by remember(existingAssignment?.id) { mutableStateOf(existingAssignment?.teacher ?: "") }
+    var selectedDateUtcMillis by remember(existingAssignment?.id) { mutableStateOf(initialDueParts.first) }
+    var selectedHour by remember(existingAssignment?.id) { mutableIntStateOf(initialDueParts.second) }
+    var selectedMinute by remember(existingAssignment?.id) { mutableIntStateOf(initialDueParts.third) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var description by remember(existingAssignment?.id) { mutableStateOf(existingAssignment?.description ?: "") }
+    var reminderOn by remember(existingAssignment?.id) { mutableStateOf(existingAssignment?.reminderEnabled ?: true) }
     var taskErrorMsg by remember { mutableStateOf<String?>(null) }
+
+    val pickedDateParts = remember(selectedDateUtcMillis) {
+        TaskDeadlineUtils.extractDatePartsFromUtcPickerMillis(selectedDateUtcMillis)
+    }
+    val deadlineEpochMillis = remember(pickedDateParts, selectedHour, selectedMinute, taskTimeZone) {
+        TaskDeadlineUtils.buildDeadlineEpochMillis(
+            year = pickedDateParts.year,
+            monthZeroBased = pickedDateParts.month,
+            dayOfMonth = pickedDateParts.dayOfMonth,
+            hour24 = selectedHour,
+            minute = selectedMinute,
+            timeZone = taskTimeZone
+        )
+    }
+    val formattedDateDisplay = remember(pickedDateParts, taskTimeZone) {
+        TaskDeadlineUtils.formatDateDisplay(
+            year = pickedDateParts.year,
+            monthZeroBased = pickedDateParts.month,
+            dayOfMonth = pickedDateParts.dayOfMonth,
+            timeZone = taskTimeZone
+        )
+    }
+    val formattedTimeDisplay = remember(selectedHour, selectedMinute, taskTimeZone) {
+        TaskDeadlineUtils.formatTimeDisplay(selectedHour, selectedMinute, taskTimeZone)
+    }
+    val deadlineLabel = remember(deadlineEpochMillis, taskTimeZone) {
+        TaskDeadlineUtils.formatDeadlineLabel(deadlineEpochMillis, taskTimeZone)
+    }
+    val urgencyEvaluation = remember(deadlineEpochMillis, taskTimeZone) {
+        TaskDeadlineUtils.evaluateDeadline(
+            deadlineEpochMillis = deadlineEpochMillis,
+            isCompleted = false,
+            nowMillis = System.currentTimeMillis(),
+            timeZone = taskTimeZone
+        )
+    }
+    val executeTaskSave: () -> Unit = {
+        val saveTimeEval = TaskDeadlineUtils.evaluateDeadline(
+            deadlineEpochMillis = deadlineEpochMillis,
+            isCompleted = false,
+            nowMillis = System.currentTimeMillis(),
+            timeZone = taskTimeZone
+        )
+        val saveDeadlineLabel = TaskDeadlineUtils.formatDeadlineLabel(deadlineEpochMillis, taskTimeZone)
+        val finalSubj = subject.trim()
+        val finalTeacher = teacher.trim().ifBlank { "Guru Mapel" }
+        val finalTitle = title.trim()
+        val finalDesc = description.trim().ifBlank { "Kerjakan tepat waktu dan kumpulkan sesuai instruksi guru." }
+        onSave(
+            finalTitle,
+            finalSubj,
+            finalTeacher,
+            saveDeadlineLabel,
+            saveTimeEval.effectiveDaysRemaining,
+            finalDesc,
+            reminderOn
+        )
+    }
+    val requestNotifThenSave = rememberNotificationPermissionRequester(onResolved = executeTaskSave)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1387,11 +1600,14 @@ fun TaskFormScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        IxhSubScreenTopBar(title = "Tambah Tugas Baru", onBack = onBack)
+        IxhSubScreenTopBar(
+            title = if (existingAssignment != null) "Edit Tugas Kelas" else "Tambah Tugas Baru",
+            onBack = onBack
+        )
 
         IxhOrganicModuleBanner(
             eyebrowTag = "PENUGASAN KELAS IX-H",
-            title = "Buat Tugas Sekolah",
+            title = if (existingAssignment != null) "Perbarui Tugas" else "Buat Tugas Sekolah",
             subtitle = "Lengkapi detail tugas & prioritas tenggat otomatis",
             iconType = IxhSystemIconType.TUGAS
         )
@@ -1421,28 +1637,77 @@ fun TaskFormScreen(
             )
         }
 
-        IxhStyledTextField(
-            value = deadlineLabel,
-            onValueChange = { deadlineLabel = it },
-            label = "Tenggat Waktu"
-        )
+        IxhSculptedSectionHeader(title = "Tenggat Waktu (Otomatis)")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            DeadlinePickerReadOnlyField(
+                label = "Tanggal Tenggat",
+                valueText = formattedDateDisplay,
+                icon = Icons.Outlined.CalendarMonth,
+                iconDescription = "Pilih tanggal tenggat",
+                onClick = { showDatePicker = true },
+                testTag = "task_deadline_date_field",
+                modifier = Modifier.weight(1.35f)
+            )
+            DeadlinePickerReadOnlyField(
+                label = "Jam",
+                valueText = formattedTimeDisplay,
+                icon = Icons.Outlined.AccessTime,
+                iconDescription = "Pilih waktu tenggat",
+                onClick = { showTimePicker = true },
+                testTag = "task_deadline_time_field",
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-        IxhSculptedSectionHeader(title = "Tingkat Mendesak (Garis Warna)")
-        IxhSegmentedTabs(
-            tabs = listOf("≤1 Hari", "2–3 Hari", "≥4 Hari"),
-            selectedIndex = when {
-                daysRemaining <= 1 -> 0
-                daysRemaining in 2..3 -> 1
-                else -> 2
-            },
-            onTabSelected = { idx ->
-                daysRemaining = when (idx) {
-                    0 -> 1
-                    1 -> 2
-                    else -> 5
+        val (urgencyBg, urgencyStripe, urgencyTone) = when (urgencyEvaluation.urgency) {
+            TaskUrgencyLevel.MENDESAK -> Triple(IxhRedBg, IxhRed, ChipTone.RED)
+            TaskUrgencyLevel.SEDANG -> Triple(IxhAmberBg, IxhAmber, ChipTone.YELLOW)
+            else -> Triple(IxhBlueBg, IxhBlue, ChipTone.BLUE)
+        }
+        IxhCard(
+            backgroundColor = urgencyBg,
+            leftStripeColor = urgencyStripe,
+            contentPadding = PaddingValues(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "TINGKAT URGENSI OTOMATIS",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = design.resolvedTextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = urgencyEvaluation.urgency.ruleLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = design.resolvedInk
+                    )
+                    Text(
+                        text = when {
+                            urgencyEvaluation.isOverdue -> "Sudah melewati tenggat — otomatis masuk prioritas Mendesak."
+                            urgencyEvaluation.isDueToday -> "Jatuh tempo hari ini — prioritas Mendesak."
+                            else -> "Tenggat tersimpan: $deadlineLabel"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = design.resolvedTextSecondary
+                    )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
+                IxhStatusChip(
+                    text = urgencyEvaluation.chipLabel,
+                    tone = urgencyTone
+                )
             }
-        )
+        }
 
         IxhStyledTextField(
             value = description,
@@ -1463,12 +1728,12 @@ fun TaskFormScreen(
                         text = "Kirim Pengingat H-1",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhInk
+                        color = design.resolvedInk
                     )
                     Text(
                         text = "Ingatkan semua siswa sehari sebelum tenggat",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhTextSecondary
+                        color = design.resolvedTextSecondary
                     )
                 }
                 IxhNeubrutalToggle(checked = reminderOn, onCheckedChange = { reminderOn = it })
@@ -1482,21 +1747,166 @@ fun TaskFormScreen(
             )
         }
         IxhPrimaryButton(
-            text = "Simpan Tugas",
+            text = if (existingAssignment != null) "Perbarui Tugas" else "Simpan Tugas",
             onClick = {
                 if (subject.isBlank() || title.isBlank()) {
                     taskErrorMsg = "Mata pelajaran dan judul tugas wajib diisi."
                 } else {
                     taskErrorMsg = null
-                    val finalSubj = subject.trim()
-                    val finalTeacher = teacher.trim().ifBlank { "Guru Mapel" }
-                    val finalTitle = title.trim()
-                    val finalDesc = description.trim().ifBlank { "Kerjakan tepat waktu dan kumpulkan sesuai instruksi guru." }
-                    onSave(finalTitle, finalSubj, finalTeacher, deadlineLabel, daysRemaining, finalDesc, reminderOn)
+                    if (reminderOn && !urgencyEvaluation.isOverdue) {
+                        requestNotifThenSave()
+                    } else {
+                        executeTaskSave()
+                    }
                 }
             },
             testTag = "save_task_button"
         )
         Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    if (showDatePicker) {
+        key(selectedDateUtcMillis) {
+            val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedDateUtcMillis)
+            DatePickerDialog(
+                onDismissRequest = { showDatePicker = false },
+                shape = RoundedCornerShape(28.dp),
+                colors = DatePickerDefaults.colors(containerColor = design.resolvedSurface),
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            datePickerState.selectedDateMillis?.let { selectedDateUtcMillis = it }
+                            showDatePicker = false
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Pilih", fontWeight = FontWeight.ExtraBold, color = design.resolvedInk)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showDatePicker = false },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Batal", color = design.resolvedTextSecondary)
+                    }
+                }
+            ) {
+                DatePicker(
+                    state = datePickerState,
+                    colors = DatePickerDefaults.colors(containerColor = design.resolvedSurface)
+                )
+            }
+        }
+    }
+
+    if (showTimePicker) {
+        key(selectedHour, selectedMinute) {
+            val timePickerState = rememberTimePickerState(
+                initialHour = selectedHour,
+                initialMinute = selectedMinute,
+                is24Hour = true
+            )
+            AlertDialog(
+                onDismissRequest = { showTimePicker = false },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = design.resolvedSurface,
+                title = {
+                    Text(
+                        text = "Pilih Waktu Tenggat",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = design.resolvedInk
+                    )
+                },
+                text = {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        TimePicker(state = timePickerState)
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            selectedHour = timePickerState.hour
+                            selectedMinute = timePickerState.minute
+                            showTimePicker = false
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Pilih", fontWeight = FontWeight.ExtraBold, color = design.resolvedInk)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showTimePicker = false },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Batal", color = design.resolvedTextSecondary)
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeadlinePickerReadOnlyField(
+    label: String,
+    valueText: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconDescription: String,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val design = LocalIxhDesign.current
+    val fieldShape = RoundedCornerShape(topStart = 18.dp, topEnd = 11.dp, bottomStart = 11.dp, bottomEnd = 20.dp)
+    Column(modifier = modifier) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = design.resolvedInk,
+            modifier = Modifier.padding(start = 4.dp, bottom = 5.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .neubrutalShadow(
+                    enabled = !design.isGlass,
+                    cornerRadius = 15.dp,
+                    offsetY = 2.8.dp,
+                    offsetX = 2.dp,
+                    shadowColor = design.resolvedShadowColor
+                )
+                .clip(fieldShape)
+                .background(design.resolvedSurface, fieldShape)
+                .border(if (design.isGlass) 1.3.dp else 2.2.dp, design.resolvedOutline, fieldShape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .testTag(testTag),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = iconDescription,
+                tint = design.resolvedInk,
+                modifier = Modifier.size(19.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = design.resolvedInk,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

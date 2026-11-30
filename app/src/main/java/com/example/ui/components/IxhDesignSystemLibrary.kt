@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartToy
@@ -89,6 +90,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription as semanticsContentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -488,7 +491,8 @@ fun IxhDsButton(
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = contentColor,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
 
@@ -533,6 +537,7 @@ fun IxhIconButton(
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics { semanticsContentDescription = contentDescription }
             .let { if (testTag != null) it.testTag(testTag) else it }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
@@ -1222,6 +1227,7 @@ enum class IxhSystemIconType(val label: String, val vectorIcon: ImageVector) {
     BERANDA("Beranda", Icons.Outlined.Home),
     ABSENSI("Absensi", Icons.Outlined.CheckCircle),
     KAS("Kas", Icons.Outlined.AccountBalanceWallet),
+    TAGIHAN("Tagihan", Icons.Outlined.ReceiptLong),
     JADWAL("Jadwal", Icons.Outlined.CalendarMonth),
     TUGAS("Tugas", Icons.AutoMirrored.Outlined.Assignment),
     PENGGUNA("Pengguna", Icons.Outlined.Group),
@@ -1233,7 +1239,6 @@ enum class IxhSystemIconType(val label: String, val vectorIcon: ImageVector) {
     companion object {
         val NOTIFIKASI: IxhSystemIconType get() = PENGUMUMAN
         val PROFIL: IxhSystemIconType get() = PENGGUNA
-        val TAGIHAN: IxhSystemIconType get() = KAS
         val BOT: IxhSystemIconType get() = PANEL_BOT
         val ADMIN: IxhSystemIconType get() = PENGATURAN
     }
@@ -1265,7 +1270,7 @@ fun IxhSystemIconTile(
             fontWeight = FontWeight.SemiBold,
             color = tokens.resolvedInk,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -1415,6 +1420,61 @@ fun IxhDualToneSystemIcon(
                     color = IxhCharcoal,
                     radius = (2.1f * s).dp.toPx(),
                     center = Offset(w * 0.68f, h * 0.50f)
+                )
+            }
+
+            IxhSystemIconType.TAGIHAN -> {
+                // Distinct Invoice / Receipt + Coin Stamp icon (separate from KAS Wallet)
+                val receiptPath = Path().apply {
+                    moveTo(w * 0.22f, h * 0.16f)
+                    lineTo(w * 0.72f, h * 0.16f)
+                    lineTo(w * 0.72f, h * 0.84f)
+                    lineTo(w * 0.61f, h * 0.76f)
+                    lineTo(w * 0.47f, h * 0.84f)
+                    lineTo(w * 0.34f, h * 0.76f)
+                    lineTo(w * 0.22f, h * 0.84f)
+                    close()
+                }
+                // 1. Cream receipt body
+                drawPath(path = receiptPath, color = IxhBackgroundCream)
+                // 2. Top yellow invoice band
+                val topBand = Path().apply {
+                    moveTo(w * 0.23f, h * 0.17f)
+                    lineTo(w * 0.71f, h * 0.17f)
+                    lineTo(w * 0.71f, h * 0.33f)
+                    lineTo(w * 0.23f, h * 0.33f)
+                    close()
+                }
+                drawPath(path = topBand, color = IxhPrimaryYellow)
+                // 3. Receipt outline
+                drawPath(path = receiptPath, color = IxhCharcoal, style = boldStroke)
+                // 4. Itemized lines on receipt
+                drawLine(
+                    color = IxhCharcoal,
+                    start = Offset(w * 0.32f, h * 0.45f),
+                    end = Offset(w * 0.54f, h * 0.45f),
+                    strokeWidth = strokePx * 0.85f,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = IxhCharcoal,
+                    start = Offset(w * 0.32f, h * 0.59f),
+                    end = Offset(w * 0.50f, h * 0.59f),
+                    strokeWidth = strokePx * 0.85f,
+                    cap = StrokeCap.Round
+                )
+                // 5. Yellow coin badge overlay bottom-right
+                val badgeCenter = Offset(w * 0.71f, h * 0.64f)
+                val badgeRadius = w * 0.17f
+                drawCircle(color = IxhPrimaryYellow, radius = badgeRadius, center = badgeCenter)
+                drawCircle(color = IxhCharcoal, radius = badgeRadius, center = badgeCenter, style = boldStroke)
+                // Small horizontal mark inside coin badge
+                drawLine(
+                    color = IxhCharcoal,
+                    start = Offset(badgeCenter.x - badgeRadius * 0.40f, badgeCenter.y),
+                    end = Offset(badgeCenter.x + badgeRadius * 0.40f, badgeCenter.y),
+                    strokeWidth = strokePx * 0.8f,
+                    cap = StrokeCap.Round
                 )
             }
 
@@ -1978,20 +2038,21 @@ fun IxhDialog(
     onDismiss: () -> Unit
 ) {
     val tokens = LocalIxhDesign.current
-    val shape = RoundedCornerShape(tokens.radius.extraLarge)
+    val shape = RoundedCornerShape(28.dp)
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .ixhTactileShadow(
                     level = if (tokens.isGlass) IxhElevationLevel.NONE else IxhElevationLevel.HIGH,
-                    cornerRadius = tokens.radius.extraLarge,
+                    cornerRadius = 28.dp,
                     shadowColor = tokens.resolvedShadowColor
                 )
                 .clip(shape)
                 .background(tokens.resolvedSurface, shape)
                 .border(tokens.border.thick, tokens.resolvedOutline, shape)
-                .padding(20.dp),
+                .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             IxhBlobMascotSlot(
@@ -2048,14 +2109,14 @@ fun IxhBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = tokens.resolvedBackground,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
             Text(
                 text = title,

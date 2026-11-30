@@ -17,12 +17,15 @@ import com.example.data.local.NotificationEntity
 import com.example.data.local.PasswordSecurity
 import com.example.data.local.ScheduleEntity
 import com.example.data.local.SyncQueueEntity
+import com.example.data.local.TaskDeadlineUtils
 import com.example.data.local.UserEntity
 import com.example.data.local.UserRole
 import com.example.data.local.WaNumberStatus
 import com.example.data.repository.DatabaseBackupPackage
 import com.example.data.repository.GlobalSearchItem
 import com.example.data.repository.IxHubRepository
+import com.example.notifications.IxhNotificationHelper
+import com.example.notifications.IxhReminderScheduler
 import com.example.ui.components.MainNavTab
 import com.example.ui.theme.VisualThemeStyle
 import kotlinx.coroutines.delay
@@ -225,6 +228,9 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedAssignment = MutableStateFlow<AssignmentEntity?>(null)
     val selectedAssignment: StateFlow<AssignmentEntity?> = _selectedAssignment.asStateFlow()
 
+    private val _editingAssignment = MutableStateFlow<AssignmentEntity?>(null)
+    val editingAssignment: StateFlow<AssignmentEntity?> = _editingAssignment.asStateFlow()
+
     private val _selectedAnnouncement = MutableStateFlow<AnnouncementEntity?>(null)
     val selectedAnnouncement: StateFlow<AnnouncementEntity?> = _selectedAnnouncement.asStateFlow()
 
@@ -338,6 +344,10 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshStartupRoute() {
         viewModelScope.launch {
             repository.ensureSeeded()
+            runCatching {
+                IxhNotificationHelper.ensureNotificationChannels(getApplication())
+                IxhReminderScheduler.rescheduleAllFromDatabase(getApplication())
+            }
             val adminExists = repository.hasAdminAccount()
             _hasAdminAccount.value = adminExists
             if (!adminExists) {
@@ -519,6 +529,9 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
             .putBoolean("notif_kas", kas)
             .putBoolean("notif_pengumuman", pengumuman)
             .apply()
+        viewModelScope.launch {
+            runCatching { IxhReminderScheduler.rescheduleAllFromDatabase(getApplication()) }
+        }
         showToast("Preferensi notifikasi berhasil disimpan")
         navigateBack()
     }
@@ -553,6 +566,9 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
         if (route == AppScreenRoute.FIRST_RUN_ADMIN_SETUP && _hasAdminAccount.value) {
             showToast("Admin pertama sudah terdaftar. Silakan gunakan halaman Login.")
             return
+        }
+        if (route == AppScreenRoute.ASSIGNMENT_FORM) {
+            _editingAssignment.value = null
         }
         if (_currentRoute.value != route) {
             routeBackStack.addLast(_currentRoute.value)
@@ -834,6 +850,11 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
         navigateTo(AppScreenRoute.ASSIGNMENT_DETAIL)
     }
 
+    fun openTaskForm(existing: AssignmentEntity? = null) {
+        navigateTo(AppScreenRoute.ASSIGNMENT_FORM)
+        _editingAssignment.value = existing
+    }
+
     fun openAnnouncementDetail(item: AnnouncementEntity) {
         _selectedAnnouncement.value = item
         navigateTo(AppScreenRoute.ANNOUNCEMENT_DETAIL)
@@ -919,6 +940,7 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
             val updated = item.copy(isCompleted = !item.isCompleted)
             repository.toggleAssignmentComplete(item)
             _selectedAssignment.value = updated
+            runCatching { IxhReminderScheduler.scheduleOrCancelTaskReminder(getApplication(), updated) }
             showToast(if (updated.isCompleted) "Tugas ditandai Selesai!" else "Status tugas dibuka kembali")
         }
     }
@@ -936,22 +958,53 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
             showToast("Akses ditolak: Hanya Admin dan Pengurus yang dapat menambah tugas.")
             return
         }
+        val existing = _editingAssignment.value
+        val parsedDueMillis = TaskDeadlineUtils.parseDeadlineMillis(deadlineLabel)
+        val resolvedDaysRemaining = if (parsedDueMillis != null) {
+            TaskDeadlineUtils.evaluateDeadline(parsedDueMillis).effectiveDaysRemaining
+        } else {
+            daysRemaining
+        }
         viewModelScope.launch {
-            repository.saveAssignment(
-                item = AssignmentEntity(
-                    title = title,
-                    subject = subject,
-                    teacher = teacher,
-                    deadlineLabel = deadlineLabel,
-                    daysRemaining = daysRemaining,
-                    isCompleted = false,
-                    description = description,
-                    reminderEnabled = reminderEnabled
-                ),
+            val entity = AssignmentEntity(
+                id = existing?.id ?: 0,
+                title = title,
+                subject = subject,
+                teacher = teacher,
+                deadlineLabel = deadlineLabel,
+                daysRemaining = resolvedDaysRemaining,
+                isCompleted = existing?.isCompleted ?: false,
+                description = description,
+                attachmentName = existing?.attachmentName ?: "",
+                attachmentSize = existing?.attachmentSize ?: "",
+                reminderEnabled = reminderEnabled,
+                createdAt = existing?.createdAt ?: System.currentTimeMillis()
+            )
+            val savedId = repository.saveAssignment(
+                item = entity,
                 actorName = currentActiveActorName(),
                 actorRole = currentActiveRole()
             )
-            showToast("Tugas '$title' berhasil disimpan")
+            val persisted = entity.copy(id = savedId)
+            _selectedAssignment.value = persisted
+            _editingAssignment.value = null
+            runCatching { IxhReminderScheduler.scheduleOrCancelTaskReminder(getApplication(), persisted) }
+            showToast(if (existing != null) "Tugas '$title' diperbarui" else "Tugas '$title' berhasil disimpan")
+            navigateBack()
+        }
+    }
+
+    fun deleteAssignmentItem(id: Int) {
+        if (!canCurrentUserManageClass()) {
+            showToast("Akses ditolak: Hanya Admin dan Pengurus yang dapat menghapus tugas.")
+            return
+        }
+        viewModelScope.launch {
+            runCatching { IxhReminderScheduler.cancelTaskReminder(getApplication(), id) }
+            repository.deleteAssignment(id, currentActiveActorName(), currentActiveRole())
+            if (_selectedAssignment.value?.id == id) _selectedAssignment.value = null
+            if (_editingAssignment.value?.id == id) _editingAssignment.value = null
+            showToast("Tugas dan pengingat H-1 berhasil dihapus")
             navigateBack()
         }
     }
@@ -1015,6 +1068,9 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
                 .putString("default_reminder_time", timeWib)
                 .putBoolean("auto_reminder_enabled", enabled)
                 .apply()
+            runCatching {
+                IxhReminderScheduler.scheduleOrCancelNightReminder(getApplication(), enabled = enabled, timeWib = timeWib)
+            }
             showToast("Pengingat persiapan malam hari disimpan ($timeWib)")
             navigateBack()
         }
@@ -1024,6 +1080,13 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.updateScheduleReminder(item, enabled, item.reminderTime)
             _selectedScheduleItem.value = item.copy(reminderEnabled = enabled)
+            runCatching {
+                IxhReminderScheduler.scheduleOrCancelNightReminder(
+                    context = getApplication(),
+                    enabled = _classSettings.value.autoReminderEnabled,
+                    timeWib = _classSettings.value.defaultReminderTime
+                )
+            }
             showToast(if (enabled) "Pengingat malam ${item.subject} aktif" else "Pengingat malam ${item.subject} dimatikan")
         }
     }
@@ -1494,6 +1557,13 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
             .putBoolean("auto_reminder_enabled", newState.autoReminderEnabled)
             .putInt("attendance_safe_threshold", newState.attendanceSafeThreshold)
             .apply()
+        runCatching {
+            IxhReminderScheduler.scheduleOrCancelNightReminder(
+                getApplication(),
+                enabled = newState.autoReminderEnabled && _notifJadwalEnabled.value,
+                timeWib = newState.defaultReminderTime
+            )
+        }
         showToast("Pengaturan Kelas IX-H berhasil disimpan")
     }
 

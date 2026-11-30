@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,6 +97,8 @@ import com.example.ui.components.IxhStyledTextField
 import com.example.ui.components.IxhSubScreenTopBar
 import com.example.ui.components.IxhSystemIconType
 import com.example.ui.components.IxhWaBubblePreview
+import com.example.ui.components.formatIndonesianWaPhone
+import com.example.ui.components.formatWaStatusLabel
 import com.example.ui.components.ixhLiquidGlassBackdropSurface
 import com.example.ui.components.ixhOrganicScreenBackdrop
 import com.example.ui.components.neubrutalShadow
@@ -149,11 +152,17 @@ fun BotPanelScreen(
             title = "Panel Bot WhatsApp",
             onBack = onBack,
             rightContent = {
-                IxhStatusChip(
-                    text = if (botState.isConnected) "Simulasi Putus" else "Simulasi Hubung",
-                    tone = if (botState.isConnected) ChipTone.NEUTRAL else ChipTone.GREEN,
-                    modifier = Modifier.clickable(onClick = onToggleConnectionSimulated)
-                )
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClick = onToggleConnectionSimulated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    IxhStatusChip(
+                        text = if (botState.isConnected) "Simulasi Putus" else "Simulasi Hubung",
+                        tone = if (botState.isConnected) ChipTone.NEUTRAL else ChipTone.GREEN
+                    )
+                }
             }
         )
 
@@ -193,10 +202,10 @@ fun BotPanelScreen(
                         Box(
                             modifier = Modifier
                                 .size(68.dp)
-                                .neubrutalShadow(enabled = true, cornerRadius = 18.dp, offsetY = 2.5.dp, offsetX = 2.dp)
+                                .neubrutalShadow(enabled = !design.isGlass, cornerRadius = 18.dp, offsetY = 2.5.dp, offsetX = 2.dp, shadowColor = design.resolvedShadowColor)
                                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 22.dp))
-                                .background(IxhWhite)
-                                .border(2.2.dp, IxhInk, RoundedCornerShape(topStart = 20.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 22.dp)),
+                                .background(design.resolvedSurface)
+                                .border(2.2.dp, design.resolvedOutline, RoundedCornerShape(topStart = 20.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 22.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             IxhBlobMascot(expression = BlobExpression.SAD_ERROR, size = 56.dp)
@@ -209,13 +218,13 @@ fun BotPanelScreen(
                                 text = "Bot WhatsApp Terputus",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = IxhInk
+                                color = design.resolvedInk
                             )
                             Text(
                                 text = "Sesi ${botState.sessionName} • ${botState.activeSince}. Pengiriman otomatis dijeda.",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = IxhRed
+                                color = design.resolvedErrorText
                             )
                         }
                     }
@@ -224,6 +233,11 @@ fun BotPanelScreen(
                             text = "Hubungkan Ulang (QR / Kode Pairing)",
                             icon = Icons.Outlined.QrCode2,
                             onClick = { onNavigate(AppScreenRoute.BOT_RECONNECT_QR_PAIRING) }
+                        )
+                        IxhSecondaryButton(
+                            text = "Buka Pengaturan",
+                            icon = Icons.Outlined.Settings,
+                            onClick = { onNavigate(AppScreenRoute.SETTINGS_VPS_SYNC) }
                         )
                     } else {
                         IxhAlertBanner(
@@ -307,7 +321,7 @@ fun BotPanelScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = botState.botPhoneNumber,
+                                text = formatIndonesianWaPhone(botState.botPhoneNumber).ifBlank { botState.botPhoneNumber },
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = IxhInk
@@ -428,6 +442,7 @@ fun BotPanelScreen(
                 val act = pendingPowerAction!!
                 AlertDialog(
                     onDismissRequest = { pendingPowerAction = null },
+                    shape = RoundedCornerShape(28.dp),
                     containerColor = design.resolvedSurface,
                     title = {
                         Text(
@@ -447,19 +462,25 @@ fun BotPanelScreen(
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = {
-                            pendingPowerAction = null
-                            onPterodactylControl(act)
-                        }) {
+                        TextButton(
+                            onClick = {
+                                pendingPowerAction = null
+                                onPterodactylControl(act)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text(
                                 text = if (act == "stop") "Ya, Hentikan" else "Ya, Restart",
-                                color = if (act == "stop") IxhRed else design.resolvedInk,
+                                color = if (act == "stop") design.resolvedErrorText else design.resolvedInk,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { pendingPowerAction = null }) {
+                        TextButton(
+                            onClick = { pendingPowerAction = null },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("Batal", color = design.resolvedInk)
                         }
                     }
@@ -1005,7 +1026,7 @@ fun BotSettingsAdminScreen(
                         color = IxhInk
                     )
                     Text(
-                        text = "${botState.botPhoneNumber} • ${botState.activeSince}",
+                        text = "${formatIndonesianWaPhone(botState.botPhoneNumber).ifBlank { botState.botPhoneNumber }} • ${botState.activeSince}",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
                         color = IxhInk.copy(alpha = 0.85f)
@@ -1329,10 +1350,10 @@ fun BotReconnectQrPairingScreen(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Pindai QR ini dari WhatsApp nomor Bot (${botState.botPhoneNumber})",
+                        text = "Pindai QR ini dari WhatsApp nomor Bot (${formatIndonesianWaPhone(botState.botPhoneNumber).ifBlank { botState.botPhoneNumber }})",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
-                        color = IxhInk,
+                        color = LocalIxhDesign.current.resolvedInk,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -1431,6 +1452,7 @@ fun BotFailureLogsScreen(
                 val design = LocalIxhDesign.current
                 AlertDialog(
                     onDismissRequest = { showConfirmRetryAll = false },
+                    shape = RoundedCornerShape(28.dp),
                     containerColor = design.resolvedSurface,
                     title = {
                         Text(
@@ -1450,13 +1472,17 @@ fun BotFailureLogsScreen(
                             onClick = {
                                 showConfirmRetryAll = false
                                 onRetryAllFailed()
-                            }
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("Kirim Ulang", fontWeight = FontWeight.ExtraBold, color = design.resolvedSuccessText)
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showConfirmRetryAll = false }) {
+                        TextButton(
+                            onClick = { showConfirmRetryAll = false },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("Batal", color = design.resolvedTextSecondary)
                         }
                     }
@@ -1686,6 +1712,7 @@ fun BotTemplateEditorScreen(
             val design = LocalIxhDesign.current
             AlertDialog(
                 onDismissRequest = { showConfirmReset = false },
+                shape = RoundedCornerShape(28.dp),
                 containerColor = design.resolvedSurface,
                 title = {
                     Text(
@@ -1705,13 +1732,17 @@ fun BotTemplateEditorScreen(
                         onClick = {
                             showConfirmReset = false
                             onResetToDefault(item.id)
-                        }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Reset", color = design.resolvedErrorText, fontWeight = FontWeight.ExtraBold)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showConfirmReset = false }) {
+                    TextButton(
+                        onClick = { showConfirmReset = false },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
                         Text("Batal", color = design.resolvedTextSecondary)
                     }
                 }
@@ -1842,7 +1873,7 @@ fun BotStopMulaiSimulatorScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${sampleStudent.phoneWa.ifBlank { "Tanpa WA" }} • Status: ${sampleStudent.waStatus}",
+                            text = "${formatIndonesianWaPhone(sampleStudent.phoneWa).ifBlank { "Tanpa WA" }} • Status: ${formatWaStatusLabel(sampleStudent.waStatus)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = LocalIxhDesign.current.resolvedTextSecondary
                         )
@@ -1910,11 +1941,17 @@ fun UserManagementListScreen(
             title = "Manajemen Pengguna",
             onBack = onBack,
             rightContent = {
-                IxhStatusChip(
-                    text = "Impor CSV",
-                    tone = ChipTone.OUTLINE_YELLOW,
-                    modifier = Modifier.clickable(onClick = onNavigateImportMassal)
-                )
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClick = onNavigateImportMassal),
+                    contentAlignment = Alignment.Center
+                ) {
+                    IxhStatusChip(
+                        text = "Impor CSV",
+                        tone = ChipTone.OUTLINE_YELLOW
+                    )
+                }
             }
         )
 
@@ -1980,7 +2017,7 @@ fun UserManagementListScreen(
                 testTag = "user_mgmt_add_button"
             )
             IxhSecondaryButton(
-                text = "Impor Massal (CSV)",
+                text = "Impor CSV",
                 onClick = onNavigateImportMassal,
                 modifier = Modifier.weight(1f)
             )
@@ -2032,16 +2069,16 @@ fun UserManagementListScreen(
                                 text = user.fullName,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = IxhInk,
-                                maxLines = 1,
+                                color = LocalIxhDesign.current.resolvedInk,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "@${user.username} • ${user.phoneWa}",
+                                text = "@${user.username} • ${formatIndonesianWaPhone(user.phoneWa).ifBlank { "Belum diatur" }}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IxhTextSecondary,
-                                maxLines = 1,
+                                color = LocalIxhDesign.current.resolvedTextSecondary,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(4.dp))
@@ -2146,19 +2183,25 @@ fun UserDetailAdminScreen(
             }
 
             IxhCard(backgroundColor = IxhWhite) {
+                val detailDesign = LocalIxhDesign.current
                 Text(
                     text = "INFORMASI KONTAK & WHATSAPP",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = detailDesign.resolvedInk
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Nomor WhatsApp", style = MaterialTheme.typography.bodySmall, color = IxhTextSecondary)
-                    Text(user.phoneWa, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.ExtraBold, color = IxhInk)
+                    Text("Nomor WhatsApp", style = MaterialTheme.typography.bodySmall, color = detailDesign.resolvedTextSecondary)
+                    Text(
+                        text = formatIndonesianWaPhone(user.phoneWa).ifBlank { "Belum diatur" },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = detailDesign.resolvedInk
+                    )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
@@ -2166,15 +2209,16 @@ fun UserDetailAdminScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Status Pengiriman Bot", style = MaterialTheme.typography.bodySmall, color = IxhTextSecondary)
+                    Text("Status Pengiriman Bot", style = MaterialTheme.typography.bodySmall, color = detailDesign.resolvedTextSecondary)
                     IxhStatusChip(
-                        text = user.waStatus,
+                        text = formatWaStatusLabel(user.waStatus),
                         tone = if (user.waStatus == WaNumberStatus.VALID.name) ChipTone.GREEN else ChipTone.RED
                     )
                 }
             }
 
             if (generatedTempPass != null) {
+                val passDesign = LocalIxhDesign.current
                 IxhCard(
                     backgroundColor = IxhGreenBg,
                     borderColor = IxhInk,
@@ -2185,20 +2229,20 @@ fun UserDetailAdminScreen(
                         text = "PASSWORD SEMENTARA BERHASIL DIBUAT",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhGreenText
+                        color = passDesign.resolvedSuccessText
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = generatedTempPass!!,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhInk
+                        color = passDesign.resolvedInk
                     )
                     Text(
                         text = "Pengguna wajib mengganti password saat login pertama kali.",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = IxhInk
+                        color = passDesign.resolvedInk
                     )
                 }
             }
@@ -2210,6 +2254,7 @@ fun UserDetailAdminScreen(
                 val design = LocalIxhDesign.current
                 AlertDialog(
                     onDismissRequest = { showConfirmResetPw = false },
+                    shape = RoundedCornerShape(28.dp),
                     containerColor = design.resolvedSurface,
                     title = {
                         Text("Reset Password ${user.fullName}?", fontWeight = FontWeight.ExtraBold, color = design.resolvedInk)
@@ -2221,15 +2266,21 @@ fun UserDetailAdminScreen(
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = {
-                            showConfirmResetPw = false
-                            generatedTempPass = onResetPassword(user)
-                        }) {
+                        TextButton(
+                            onClick = {
+                                showConfirmResetPw = false
+                                generatedTempPass = onResetPassword(user)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("Ya, Reset", color = design.resolvedErrorText, fontWeight = FontWeight.ExtraBold)
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showConfirmResetPw = false }) {
+                        TextButton(
+                            onClick = { showConfirmResetPw = false },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("Batal", color = design.resolvedTextSecondary)
                         }
                     }
@@ -2241,6 +2292,7 @@ fun UserDetailAdminScreen(
                 val enableWa = user.waStatus == WaNumberStatus.BERHENTI.name
                 AlertDialog(
                     onDismissRequest = { showConfirmToggleWa = false },
+                    shape = RoundedCornerShape(28.dp),
                     containerColor = design.resolvedSurface,
                     title = {
                         Text(
@@ -2257,10 +2309,13 @@ fun UserDetailAdminScreen(
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = {
-                            showConfirmToggleWa = false
-                            onToggleWaPreference(user, enableWa)
-                        }) {
+                        TextButton(
+                            onClick = {
+                                showConfirmToggleWa = false
+                                onToggleWaPreference(user, enableWa)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text(
                                 if (enableWa) "Aktifkan" else "Hentikan",
                                 color = if (enableWa) design.resolvedSuccessText else design.resolvedErrorText,
@@ -2269,7 +2324,10 @@ fun UserDetailAdminScreen(
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showConfirmToggleWa = false }) {
+                        TextButton(
+                            onClick = { showConfirmToggleWa = false },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("Batal", color = design.resolvedTextSecondary)
                         }
                     }
@@ -2296,14 +2354,16 @@ fun UserDetailAdminScreen(
     }
 
     if (showRoleDialog && user != null) {
+        val dialogDesign = LocalIxhDesign.current
         AlertDialog(
             onDismissRequest = { showRoleDialog = false },
-            containerColor = IxhWhite,
+            shape = RoundedCornerShape(28.dp),
+            containerColor = dialogDesign.resolvedSurface,
             title = {
                 Text(
                     text = "Ubah Role ${user.fullName}",
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = dialogDesign.resolvedInk
                 )
             },
             text = {
@@ -2322,15 +2382,18 @@ fun UserDetailAdminScreen(
                                 showRoleDialog = false
                             }
                         ) {
-                            Text(rName, fontWeight = FontWeight.ExtraBold, color = IxhInk)
-                            Text(desc, style = MaterialTheme.typography.bodySmall, color = IxhTextSecondary)
+                            Text(rName, fontWeight = FontWeight.ExtraBold, color = dialogDesign.resolvedInk)
+                            Text(desc, style = MaterialTheme.typography.bodySmall, color = dialogDesign.resolvedTextSecondary)
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showRoleDialog = false }) {
-                    Text("Tutup", color = IxhInk, fontWeight = FontWeight.ExtraBold)
+                TextButton(
+                    onClick = { showRoleDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Tutup", color = dialogDesign.resolvedInk, fontWeight = FontWeight.ExtraBold)
                 }
             }
         )
@@ -2458,27 +2521,28 @@ fun UserImportMassalScreen(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        IxhSubScreenTopBar(title = "Impor Massal (CSV/Excel)", onBack = onBack)
+        IxhSubScreenTopBar(title = "Impor CSV", onBack = onBack)
 
         IxhOrganicModuleBanner(
             eyebrowTag = "Impor Data Massal",
-            title = "Impor Daftar Siswa",
+            title = "Impor CSV",
             subtitle = "Tambahkan seluruh daftar kelas IX-H sekali klik dengan format CSV.",
             iconType = IxhSystemIconType.PROFIL
         )
 
+        val importDesign = LocalIxhDesign.current
         IxhCard(backgroundColor = IxhWhite, hasHardShadow = true) {
             Text(
                 text = "LANGKAH 1: UNDUH FORMAT TEMPLATE",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.ExtraBold,
-                color = IxhInk
+                color = importDesign.resolvedInk
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "Gunakan format kolom: No_Absen, Nama_Lengkap, Username, Nomor_WA, Role",
                 style = MaterialTheme.typography.bodySmall,
-                color = IxhInk
+                color = importDesign.resolvedInk
             )
             Spacer(modifier = Modifier.height(10.dp))
             IxhSecondaryButton(
@@ -2510,13 +2574,13 @@ fun UserImportMassalScreen(
                     text = "Pilih File CSV dari Perangkat",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = importDesign.resolvedInk
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Validasi format nomor WhatsApp (+62) dan username unik sebelum impor",
                     style = MaterialTheme.typography.bodySmall,
-                    color = IxhTextSecondary,
+                    color = importDesign.resolvedTextSecondary,
                     textAlign = TextAlign.Center
                 )
             }
@@ -2581,27 +2645,30 @@ fun UserProblematicNumbersScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val rowDesign = LocalIxhDesign.current
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "${u.absenNo}. ${u.fullName}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = IxhInk
+                                color = rowDesign.resolvedInk,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = u.phoneWa,
+                                text = formatIndonesianWaPhone(u.phoneWa).ifBlank { "Belum diatur" },
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
-                                color = IxhInk
+                                color = rowDesign.resolvedInk
                             )
                             Text(
                                 text = reason,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = IxhTextSecondary
+                                color = rowDesign.resolvedTextSecondary
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        IxhStatusChip(text = u.waStatus, tone = tone)
+                        IxhStatusChip(text = formatWaStatusLabel(u.waStatus), tone = tone)
                     }
                 }
             }

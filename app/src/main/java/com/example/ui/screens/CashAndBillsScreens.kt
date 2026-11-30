@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -94,6 +96,8 @@ import com.example.ui.components.IxhSubScreenTopBar
 import com.example.ui.components.IxhSystemIconType
 import com.example.ui.components.IxhTopBrandHeader
 import com.example.ui.components.IxhWaBubblePreview
+import com.example.ui.components.formatIndonesianWaPhone
+import com.example.ui.components.formatWaStatusLabel
 import com.example.ui.components.ixhOrganicScreenBackdrop
 import com.example.ui.components.neubrutalShadow
 import com.example.ui.theme.IxhAmber
@@ -618,13 +622,16 @@ fun CashMainTabScreen(
         val design = LocalIxhDesign.current
         ModalBottomSheet(
             onDismissRequest = { showStatusInfoSheet = false },
-            containerColor = design.resolvedSurface
+            containerColor = design.resolvedSurface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
@@ -700,8 +707,8 @@ private fun CashTransactionRowCard(
                     text = tx.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk,
-                    maxLines = 1,
+                    color = LocalIxhDesign.current.resolvedInk,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -712,7 +719,7 @@ private fun CashTransactionRowCard(
                     Text(
                         text = tx.dateTimeLabel,
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhTextSecondary
+                        color = LocalIxhDesign.current.resolvedTextSecondary
                     )
                     if (tx.isFromBill) {
                         IxhStatusChip(text = "Tagihan", tone = ChipTone.BLUE)
@@ -773,7 +780,7 @@ private fun StudentBillRowItem(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = LocalIxhDesign.current.resolvedInk,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 val subtitle = when (student.billStatus) {
@@ -795,8 +802,8 @@ private fun StudentBillRowItem(
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = IxhTextSecondary,
+                    contentDescription = "Lihat detail pembayaran",
+                    tint = LocalIxhDesign.current.resolvedTextSecondary,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -1434,7 +1441,7 @@ fun BillDeliveryStatusScreen(
                     .clip(RoundedCornerShape(6.dp))
                     .border(1.8.dp, IxhInk, RoundedCornerShape(6.dp)),
                 color = IxhGreen,
-                trackColor = IxhWhite
+                trackColor = LocalIxhDesign.current.resolvedSurface
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1452,7 +1459,7 @@ fun BillDeliveryStatusScreen(
         } else {
             users.forEach { u ->
                 val (badge, tone) = when {
-                    u.waStatus != WaNumberStatus.VALID.name -> "Belum Valid (${u.waStatus})" to ChipTone.NEUTRAL
+                    u.waStatus != WaNumberStatus.VALID.name -> "Belum Valid (${formatWaStatusLabel(u.waStatus)})" to ChipTone.NEUTRAL
                     u.deliveryStatus == "Gagal" -> "Gagal" to ChipTone.RED
                     else -> u.deliveryStatus.ifBlank { "Siap Dikirim" } to ChipTone.GREEN
                 }
@@ -1471,14 +1478,14 @@ fun BillDeliveryStatusScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = LocalIxhDesign.current.resolvedInk,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = u.phoneWa.ifBlank { "Nomor WA belum diisi" },
+                                text = formatIndonesianWaPhone(u.phoneWa).ifBlank { "Nomor WA belum diisi" },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LocalIxhDesign.current.resolvedTextSecondary,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -1520,6 +1527,7 @@ fun BillVerifyDetailScreen(
             .fillMaxSize()
             .ixhOrganicScreenBackdrop()
             .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1546,6 +1554,7 @@ fun BillVerifyDetailScreen(
         if (showConfirmMarkPaid) {
             AlertDialog(
                 onDismissRequest = { showConfirmMarkPaid = false },
+                shape = RoundedCornerShape(28.dp),
                 containerColor = LocalIxhDesign.current.resolvedSurface,
                 title = {
                     Text(
@@ -1565,13 +1574,17 @@ fun BillVerifyDetailScreen(
                         onClick = {
                             showConfirmMarkPaid = false
                             onMarkPaid(target, methods[selectedMethodIndex], noteText)
-                        }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Ya, Tandai Lunas", fontWeight = FontWeight.ExtraBold, color = LocalIxhDesign.current.resolvedSuccessText)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showConfirmMarkPaid = false }) {
+                    TextButton(
+                        onClick = { showConfirmMarkPaid = false },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
                         Text("Batal", color = LocalIxhDesign.current.resolvedTextSecondary)
                     }
                 }
@@ -1593,15 +1606,15 @@ fun BillVerifyDetailScreen(
                         text = target.fullName,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhInk,
+                        color = LocalIxhDesign.current.resolvedInk,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "No. Absen ${"%02d".format(target.absenNo)} • ${target.phoneWa.ifBlank { "Tanpa WA" }}",
+                        text = "No. Absen ${"%02d".format(target.absenNo)} • ${formatIndonesianWaPhone(target.phoneWa).ifBlank { "Tanpa WA" }}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhTextSecondary,
-                        maxLines = 1,
+                        color = LocalIxhDesign.current.resolvedTextSecondary,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

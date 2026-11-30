@@ -12,6 +12,7 @@ import com.example.data.local.IxHubDao
 import com.example.data.local.NotificationEntity
 import com.example.data.local.ScheduleEntity
 import com.example.data.local.SyncQueueEntity
+import com.example.data.local.TaskDeadlineUtils
 import com.example.data.local.UserEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -327,47 +328,74 @@ class IxHubRepository(private val dao: IxHubDao) {
         item: AssignmentEntity,
         actorName: String = "Pengurus",
         actorRole: String = "Pengurus"
-    ) = withContext(Dispatchers.IO) {
-        dao.insertAssignment(item)
+    ): Int = withContext(Dispatchers.IO) {
+        val isUpdate = item.id > 0
+        val savedId = if (isUpdate) {
+            dao.updateAssignment(item)
+            item.id
+        } else {
+            dao.insertAssignment(item).toInt()
+        }
         audit.logActivity(
             category = "Sistem",
-            operationType = "CREATE",
+            operationType = if (isUpdate) "UPDATE" else "CREATE",
             statusLabel = "BERHASIL",
             actorName = actorName,
             actorRole = actorRole,
-            actionTitle = "Menambah tugas: ${item.title}",
+            actionTitle = if (isUpdate) "Memperbarui tugas: ${item.title}" else "Menambah tugas: ${item.title}",
             detailText = "${item.subject} • Tenggat ${item.deadlineLabel}",
             targetUser = "Kelas IX-H",
             beforeValue = "-",
             afterValue = "${item.title} (${item.subject})",
-            reason = "Penambahan tugas kelas"
+            reason = if (isUpdate) "Pembaruan tugas kelas" else "Penambahan tugas kelas"
         )
-        emitNotificationIfAbsent(
-            eventKey = "NOTIF-TUGAS-${item.subject.lowercase()}-${item.title.lowercase()}",
-            title = "Tugas Baru: ${item.subject}",
-            subtitle = "${item.title} • Tenggat ${item.deadlineLabel}",
-            category = "Tugas",
-            targetRoute = "tugas"
-        )
+        val eval = TaskDeadlineUtils.evaluateAssignment(item)
+        if (!item.isCompleted && !eval.isOverdue) {
+            emitNotificationIfAbsent(
+                eventKey = "NOTIF-TUGAS-$savedId-${item.deadlineLabel.lowercase()}",
+                title = if (isUpdate) "Pembaruan Tugas: ${item.subject}" else "Tugas Baru: ${item.subject}",
+                subtitle = "${item.title} • Tenggat ${item.deadlineLabel}",
+                category = "Tugas",
+                targetRoute = "tugas"
+            )
+        }
         audit.enqueueSyncMutation(
-            eventId = "TUGAS-SAVE-${item.title.hashCode()}",
+            eventId = "TUGAS-SAVE-$savedId-${item.title.hashCode()}",
             entityType = "Tugas",
-            operation = "CREATE",
+            operation = if (isUpdate) "UPDATE" else "CREATE",
             summary = "Tugas ${item.subject}: ${item.title}",
             conflictRule = "LAST_WRITE_WINS",
             actorName = actorName
         )
+        savedId
     }
 
-    suspend fun deleteAssignment(id: Int) = withContext(Dispatchers.IO) {
+    suspend fun deleteAssignment(
+        id: Int,
+        actorName: String = "Pengurus",
+        actorRole: String = "Pengurus"
+    ) = withContext(Dispatchers.IO) {
         dao.deleteAssignment(id)
+        audit.logActivity(
+            category = "Hapus",
+            operationType = "DELETE",
+            statusLabel = "BERHASIL",
+            actorName = actorName,
+            actorRole = actorRole,
+            actionTitle = "Menghapus tugas ID #$id",
+            detailText = "Tugas & pengingat H-1 dibatalkan",
+            targetUser = "Kelas IX-H",
+            beforeValue = "ID #$id",
+            afterValue = "Dihapus",
+            reason = "Penghapusan tugas oleh $actorName"
+        )
         audit.enqueueSyncMutation(
             eventId = "TUGAS-DEL-$id",
             entityType = "Tugas",
             operation = "DELETE",
             summary = "Menghapus tugas ID #$id",
             conflictRule = "LAST_WRITE_WINS",
-            actorName = "Pengurus"
+            actorName = actorName
         )
     }
 

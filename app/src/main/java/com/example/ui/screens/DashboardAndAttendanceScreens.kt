@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,10 +15,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +64,8 @@ import com.example.data.local.AttendanceStatus
 import com.example.data.local.BillPaymentStatus
 import com.example.data.local.CashTransactionEntity
 import com.example.data.local.ScheduleEntity
+import com.example.data.local.TaskDeadlineUtils
+import com.example.data.local.TaskUrgencyLevel
 import com.example.data.local.UserEntity
 import com.example.data.local.UserRole
 import com.example.ui.components.BlobExpression
@@ -196,6 +203,8 @@ fun DashboardScreen(
                 text = botState.lastVpsSyncStatus,
                 tone = ChipTone.YELLOW,
                 icon = Icons.Outlined.WifiOff,
+                actionText = "Buka Pengaturan",
+                actionTestTag = "bot_banner_open_settings",
                 onClick = { onNavigateRoute(AppScreenRoute.SETTINGS_VPS_SYNC) }
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -697,39 +706,48 @@ fun DashboardScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = LocalIxhDesign.current.resolvedInk,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
+                    val closestEval = TaskDeadlineUtils.evaluateAssignment(closestAssignment)
                     IxhStatusChip(
-                        text = "${closestAssignment.daysRemaining} hari lagi",
-                        tone = if (closestAssignment.daysRemaining <= 1) ChipTone.RED else ChipTone.YELLOW
+                        text = closestEval.chipLabel,
+                        tone = when (closestEval.urgency) {
+                            TaskUrgencyLevel.MENDESAK -> ChipTone.RED
+                            TaskUrgencyLevel.SEDANG -> ChipTone.YELLOW
+                            TaskUrgencyLevel.NORMAL -> ChipTone.BLUE
+                            TaskUrgencyLevel.SELESAI -> ChipTone.GREEN
+                        }
                     )
                 }
             }
         } else {
+            val design = LocalIxhDesign.current
             IxhCard(
                 onClick = { onSelectMainTab(MainNavTab.TUGAS) },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.TUGAS, size = 20.dp)
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "Belum ada tugas aktif tercatat.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = IxhTextSecondary
+                            color = design.resolvedTextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     if (canManageClass) {
-                        IxhStatusChip(text = "+ Tugas", tone = ChipTone.OUTLINE_YELLOW)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        IxhSecondaryButton(
+                            text = "+ Tugas",
+                            onClick = { onNavigateRoute(AppScreenRoute.ASSIGNMENT_FORM) }
+                        )
                     }
                 }
             }
@@ -738,9 +756,10 @@ fun DashboardScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         val firstSchedule = todaySchedules.firstOrNull { !it.isBreak }
+        val schedCardDesign = LocalIxhDesign.current
         IxhCard(
             onClick = { onSelectMainTab(MainNavTab.JADWAL) },
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
         ) {
             if (firstSchedule != null) {
                 Row(
@@ -758,16 +777,16 @@ fun DashboardScreen(
                             text = "${firstSchedule.startTime}–${firstSchedule.endTime}",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = LocalIxhDesign.current.resolvedInk
+                            color = schedCardDesign.resolvedInk
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = firstSchedule.subject,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = LocalIxhDesign.current.resolvedInk,
+                            color = schedCardDesign.resolvedInk,
                             modifier = Modifier.weight(1f),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -775,22 +794,24 @@ fun DashboardScreen(
                     IxhStatusChip(text = firstSchedule.room, tone = ChipTone.BLUE)
                 }
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.JADWAL, size = 20.dp)
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "Belum ada jadwal yang ditambahkan.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = IxhTextSecondary
+                            color = schedCardDesign.resolvedTextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     if (canManageClass) {
-                        IxhStatusChip(text = "+ Jadwal", tone = ChipTone.OUTLINE_YELLOW)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        IxhSecondaryButton(
+                            text = "+ Jadwal",
+                            onClick = { onNavigateRoute(AppScreenRoute.SCHEDULE_FORM) }
+                        )
                     }
                 }
             }
@@ -889,6 +910,7 @@ fun DashboardScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(IntrinsicSize.Max)
                     .padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -897,10 +919,12 @@ fun DashboardScreen(
                     IxhCard(
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
+                            .heightIn(min = 116.dp)
                             .let { if (item.testTag != null) it.testTag(item.testTag) else it },
                         hasHardShadow = true,
                         onClick = item.onClick,
-                        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 4.dp)
+                        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 6.dp)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -934,7 +958,7 @@ fun DashboardScreen(
                                 fontWeight = FontWeight.ExtraBold,
                                 color = design.resolvedInk,
                                 textAlign = TextAlign.Center,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             if (item.badgeText.isNotBlank()) {
@@ -943,7 +967,7 @@ fun DashboardScreen(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(IxhInk)
-                                        .border(1.2.dp, IxhInk, RoundedCornerShape(8.dp))
+                                        .border(1.2.dp, design.resolvedOutline, RoundedCornerShape(8.dp))
                                         .padding(horizontal = 7.dp, vertical = 1.5.dp)
                                 ) {
                                     Text(
@@ -967,14 +991,16 @@ fun DashboardScreen(
         val design = LocalIxhDesign.current
         ModalBottomSheet(
             onDismissRequest = { showPersonaSheet = false },
-            containerColor = design.resolvedSurface
+            containerColor = design.resolvedSurface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .imePadding()
+                    .padding(horizontal = 24.dp, vertical = 12.dp)
             ) {
                 Text(
                     text = "Akun Terdaftar di Database",
@@ -1340,13 +1366,15 @@ fun AttendanceMainTabScreen(
         val design = LocalIxhDesign.current
         ModalBottomSheet(
             onDismissRequest = { showInfoSheet = false },
-            containerColor = design.resolvedSurface
+            containerColor = design.resolvedSurface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .imePadding()
+                    .padding(horizontal = 24.dp, vertical = 12.dp)
             ) {
                 Text("Arti Status Kehadiran", style = MaterialTheme.typography.titleLarge, color = design.resolvedInk)
                 Spacer(modifier = Modifier.height(12.dp))
@@ -1362,9 +1390,9 @@ fun AttendanceMainTabScreen(
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IxhStatusChip(text = st, tone = tone, modifier = Modifier.width(64.dp))
+                        IxhStatusChip(text = st, tone = tone, modifier = Modifier.widthIn(min = 68.dp))
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text(desc, style = MaterialTheme.typography.bodyMedium)
+                        Text(desc, style = MaterialTheme.typography.bodyMedium, color = design.resolvedInk)
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1540,13 +1568,15 @@ fun TakeAttendanceScreen(
 
         ModalBottomSheet(
             onDismissRequest = { showConfirmSheet = false },
-            containerColor = design.resolvedSurface
+            containerColor = design.resolvedSurface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .imePadding()
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 IxhCircleIcon(
@@ -1555,8 +1585,8 @@ fun TakeAttendanceScreen(
                     size = 48.dp
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Text("Simpan absensi?", style = MaterialTheme.typography.headlineMedium)
-                Text("Rekap kehadiran hari ini akan diperbarui", style = MaterialTheme.typography.bodySmall)
+                Text("Simpan absensi?", style = MaterialTheme.typography.headlineMedium, color = design.resolvedInk)
+                Text("Rekap kehadiran hari ini akan diperbarui", style = MaterialTheme.typography.bodySmall, color = design.resolvedTextSecondary)
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

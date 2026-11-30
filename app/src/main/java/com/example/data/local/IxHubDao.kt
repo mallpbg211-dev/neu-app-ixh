@@ -93,7 +93,7 @@ interface IxHubDao {
     suspend fun insertAssignments(items: List<AssignmentEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAssignment(item: AssignmentEntity)
+    suspend fun insertAssignment(item: AssignmentEntity): Long
 
     @Update
     suspend fun updateAssignment(item: AssignmentEntity)

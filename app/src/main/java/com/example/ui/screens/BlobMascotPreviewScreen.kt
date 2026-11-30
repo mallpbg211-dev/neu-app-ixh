@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -355,11 +356,11 @@ private fun BlobPreviewTopHeaderCard(
                     if (onOpenDesignSystemPreview != null) {
                         Box(
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(CircleShape)
                                 .background(tokens.resolvedSurface)
                                 .border(1.5.dp, tokens.resolvedOutline, CircleShape)
-                                .clickable(onClick = onOpenDesignSystemPreview)
+                                .clickable(role = Role.Button, onClick = onOpenDesignSystemPreview)
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                                 .testTag("switch_to_ds_stage1"),
                             contentAlignment = Alignment.Center

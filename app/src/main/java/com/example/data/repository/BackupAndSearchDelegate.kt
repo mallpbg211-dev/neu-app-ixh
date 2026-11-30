@@ -9,6 +9,7 @@ import com.example.data.local.IxHubDao
 import com.example.data.local.IxHubDatabase
 import com.example.data.local.PasswordSecurity
 import com.example.data.local.ScheduleEntity
+import com.example.data.local.TaskDeadlineUtils
 import com.example.data.local.UserEntity
 import com.example.data.local.UserRole
 import com.example.data.local.WaNumberStatus
@@ -482,7 +483,7 @@ internal class BackupAndSearchDelegate(
                     category = "Tugas",
                     title = "${item.subject} — ${item.title}",
                     subtitle = "${item.teacher} • Tenggat ${item.deadlineLabel}",
-                    badgeText = if (item.isCompleted) "Selesai" else "${item.daysRemaining} hari lagi",
+                    badgeText = TaskDeadlineUtils.evaluateAssignment(item).chipLabel,
                     targetRouteName = "TUGAS",
                     entityId = item.id
                 )

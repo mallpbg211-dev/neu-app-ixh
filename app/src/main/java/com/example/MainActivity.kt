@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -27,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,9 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.BillPaymentStatus
+import com.example.data.local.TaskDeadlineUtils
 import com.example.data.local.UserEntity
 import com.example.data.local.UserRole
 import com.example.data.local.WaNumberStatus
+import com.example.notifications.IxhNotificationHelper
 import com.example.ui.components.LiquidBottomTabs
 import com.example.ui.components.MainNavTab
 import com.example.ui.components.ixhOrganicScreenBackdrop
@@ -123,9 +127,12 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 class MainActivity : ComponentActivity() {
+    private var pendingNotificationTargetRoute by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingNotificationTargetRoute = intent?.getStringExtra(IxhNotificationHelper.EXTRA_TARGET_ROUTE)
         setContent {
             val vm: IxHubViewModel = viewModel()
             val visualTheme by vm.visualTheme.collectAsState()
@@ -138,15 +145,29 @@ class MainActivity : ComponentActivity() {
                 lowRamSolidMode = lowRamSolidMode
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    IxHubRootApp(vm = vm)
+                    IxHubRootApp(
+                        vm = vm,
+                        pendingNotificationRoute = pendingNotificationTargetRoute,
+                        onConsumeNotificationRoute = { pendingNotificationTargetRoute = null }
+                    )
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingNotificationTargetRoute = intent.getStringExtra(IxhNotificationHelper.EXTRA_TARGET_ROUTE)
+    }
 }
 
 @Composable
-fun IxHubRootApp(vm: IxHubViewModel) {
+fun IxHubRootApp(
+    vm: IxHubViewModel,
+    pendingNotificationRoute: String? = null,
+    onConsumeNotificationRoute: () -> Unit = {}
+) {
     val currentRoute by vm.currentRoute.collectAsState()
     val currentTab by vm.currentTab.collectAsState()
     val activeUsername by vm.activeUsername.collectAsState()
@@ -166,6 +187,7 @@ fun IxHubRootApp(vm: IxHubViewModel) {
     val selectedScheduleDay by vm.selectedScheduleDay.collectAsState()
     val selectedScheduleItem by vm.selectedScheduleItem.collectAsState()
     val selectedAssignment by vm.selectedAssignment.collectAsState()
+    val editingAssignment by vm.editingAssignment.collectAsState()
     val selectedAnnouncement by vm.selectedAnnouncement.collectAsState()
     val selectedTransaction by vm.selectedTransaction.collectAsState()
     val selectedUserForDetail by vm.selectedUserForDetail.collectAsState()
@@ -211,6 +233,17 @@ fun IxHubRootApp(vm: IxHubViewModel) {
 
     val unreadCount = notifications.count { it.isUnread }
     val pendingSyncCount = syncQueue.count { it.status == "PENDING" }
+
+    LaunchedEffect(pendingNotificationRoute, currentRoute, activeSessionUser) {
+        val target = pendingNotificationRoute
+        if (target != null && activeSessionUser != null && currentRoute == AppScreenRoute.MAIN_SHELL) {
+            when (target.lowercase()) {
+                "tugas" -> vm.selectMainTab(MainNavTab.TUGAS)
+                "jadwal" -> vm.selectMainTab(MainNavTab.JADWAL)
+            }
+            onConsumeNotificationRoute()
+        }
+    }
 
     BackHandler(
         enabled = currentRoute != AppScreenRoute.MAIN_SHELL || currentTab != MainNavTab.BERANDA
@@ -349,7 +382,7 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                                 pinnedAnnouncement = announcements.firstOrNull { it.isPinned && !it.isDraft }
                                     ?: announcements.firstOrNull(),
                                 closestAssignment = assignments.filter { !it.isCompleted }
-                                    .minByOrNull { it.daysRemaining },
+                                    .minByOrNull { TaskDeadlineUtils.evaluateAssignment(it).effectiveDaysRemaining },
                                 todaySchedules = schedules.filter { it.dayCode == selectedScheduleDay && !it.isBreak },
                                 unreadNotificationCount = unreadCount,
                                 botState = botState,
@@ -607,6 +640,7 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                 AppScreenRoute.SCHEDULE_NIGHT_REMINDER -> {
                     ScheduleNightReminderScreen(
                         defaultTimeWib = classSettings.defaultReminderTime,
+                        defaultEnabled = classSettings.autoReminderEnabled,
                         onSave = { enabled, timeWib -> vm.saveNightReminder(enabled, timeWib) },
                         onBack = { vm.navigateBack() }
                     )
@@ -625,7 +659,10 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                         assignment = selectedAssignment,
                         onToggleComplete = { vm.toggleAssignmentComplete(it) },
                         onDownloadToast = { vm.showToast(it) },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        canManage = activeUser.role != UserRole.SISWA.name,
+                        onEdit = { vm.openTaskForm(selectedAssignment) },
+                        onDelete = { vm.deleteAssignmentItem(it) }
                     )
                 }
 
@@ -634,7 +671,8 @@ fun IxHubRootApp(vm: IxHubViewModel) {
                         onSave = { title, subject, teacher, deadline, days, desc, reminder ->
                             vm.createOrUpdateAssignment(title, subject, teacher, deadline, days, desc, reminder)
                         },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        existingAssignment = editingAssignment
                     )
                 }
 

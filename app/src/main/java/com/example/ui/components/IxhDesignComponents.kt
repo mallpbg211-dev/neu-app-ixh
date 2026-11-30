@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -53,14 +57,18 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -85,12 +93,17 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription as semanticsContentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,6 +112,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import com.example.data.local.WaNumberStatus
+import com.example.notifications.IxhNotificationHelper
 import com.example.ui.theme.IxhAlertYellowBg
 import com.example.ui.theme.IxhAmber
 import com.example.ui.theme.IxhAmberBg
@@ -757,6 +772,36 @@ fun ixhTodayFullDateLabel(date: Date = Date()): String {
     }
 }
 
+fun formatWaStatusLabel(rawStatus: String): String {
+    val clean = rawStatus.trim()
+    if (clean.isEmpty()) return WaNumberStatus.BELUM_DICEK.label
+    return WaNumberStatus.entries.firstOrNull { it.name.equals(clean, ignoreCase = true) }?.label ?: clean
+}
+
+fun formatIndonesianWaPhone(rawPhone: String): String {
+    val trimmed = rawPhone.trim()
+    if (trimmed.isBlank()) return ""
+    val digits = trimmed.filter { it.isDigit() }
+    val national = when {
+        digits.startsWith("62") -> digits.drop(2)
+        digits.startsWith("0") -> digits.drop(1)
+        else -> digits
+    }
+    if (national.length < 8) return trimmed
+    val p1 = national.take(3)
+    val rest = national.drop(3)
+    val p2 = rest.take(4)
+    val p3 = rest.drop(4)
+    return if (p3.isNotBlank()) "+62 $p1-$p2-$p3" else "+62 $p1-$p2"
+}
+
+fun formatBackupPathDisplay(rawPath: String): String {
+    val trimmed = rawPath.trim()
+    if (trimmed.isBlank()) return "files/backups/ixh_hub_latest_backup.json"
+    val idx = trimmed.indexOf("files/")
+    return if (idx >= 0) trimmed.substring(idx) else trimmed
+}
+
 @Composable
 fun IxhDateHeaderBadge(
     modifier: Modifier = Modifier,
@@ -795,7 +840,7 @@ fun IxhDateHeaderBadge(
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.ExtraBold,
             color = design.resolvedInk,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -867,9 +912,10 @@ fun IxhCard(
     }
 
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
+            .then(modifier)
             .offset(x = pressOffset * 0.7f, y = pressOffset)
             .neubrutalShadow(
                 enabled = !isGlass,
@@ -990,7 +1036,7 @@ fun IxhPrimaryButton(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .heightIn(min = 50.dp)
             .let { if (testTag != null) it.testTag(testTag) else it }
             .offset(x = pressOffset * 0.7f, y = pressOffset)
             .neubrutalShadow(
@@ -1036,7 +1082,7 @@ fun IxhPrimaryButton(
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1055,7 +1101,8 @@ fun IxhPrimaryButton(
             color = textColor,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 13.sp,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -1106,7 +1153,7 @@ fun IxhSecondaryButton(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .let { if (testTag != null) it.testTag(testTag) else it }
             .offset(x = pressOffset * 0.7f, y = pressOffset)
             .neubrutalShadow(
@@ -1131,7 +1178,7 @@ fun IxhSecondaryButton(
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1150,7 +1197,8 @@ fun IxhSecondaryButton(
             color = contentColor,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 12.5.sp,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -1197,7 +1245,8 @@ fun IxhStatusChip(
             fontSize = 10.5.sp,
             fontWeight = FontWeight.ExtraBold,
             color = fg,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -1254,6 +1303,8 @@ fun IxhAlertBanner(
     tone: ChipTone = ChipTone.BLUE,
     title: String? = null,
     icon: ImageVector = Icons.Outlined.Info,
+    actionText: String? = null,
+    actionTestTag: String? = null,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -1290,7 +1341,7 @@ fun IxhAlertBanner(
                 drawPath(leftWave, color = accentCol.copy(alpha = 0.28f))
             }
             .border(if (design.isGlass) 1.3.dp else 2.2.dp, design.resolvedOutline, shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null && actionText == null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1304,7 +1355,7 @@ fun IxhAlertBanner(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = title,
                 tint = when {
                     tone == ChipTone.RED -> IxhRed
                     tone == ChipTone.YELLOW -> IxhInk
@@ -1330,6 +1381,30 @@ fun IxhAlertBanner(
                 color = design.resolvedInk,
                 fontWeight = FontWeight.Medium
             )
+            if (actionText != null && onClick != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                val ctaShape = RoundedCornerShape(12.dp)
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .let { if (actionTestTag != null) it.testTag(actionTestTag) else it }
+                        .clip(ctaShape)
+                        .background(IxhYellow, ctaShape)
+                        .border(if (design.isGlass) 1.2.dp else 2.dp, design.resolvedOutline, ctaShape)
+                        .clickable(role = Role.Button, onClick = onClick)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = actionText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = IxhInk,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
     }
 }
@@ -1428,14 +1503,14 @@ fun IxhSegmentedTabs(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(itemShape)
                     .background(if (isSelected) IxhYellow else Color.Transparent)
                     .then(
                         if (isSelected) Modifier.border(if (isGlass) 1.2.dp else 2.dp, IxhInk, itemShape)
                         else Modifier
                     )
-                    .clickable { onTabSelected(idx) }
+                    .clickable(role = Role.Tab) { onTabSelected(idx) }
                     .padding(horizontal = 6.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
@@ -1445,7 +1520,8 @@ fun IxhSegmentedTabs(
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
                     color = if (isSelected) IxhInk else design.resolvedInk,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 val badgeCount = badgeMap[idx] ?: 0
@@ -1762,7 +1838,7 @@ fun IxhTopBrandHeader(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = design.resolvedInk,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.width(5.dp))
@@ -1793,7 +1869,7 @@ fun IxhTopBrandHeader(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = design.resolvedTextSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -1806,7 +1882,7 @@ fun IxhTopBrandHeader(
             val rolePillShape = RoundedCornerShape(topStart = 14.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 15.dp)
             Box(
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = onRoleBadgeClick)
                     .testTag("role_badge_button"),
                 contentAlignment = Alignment.Center
@@ -1830,7 +1906,7 @@ fun IxhTopBrandHeader(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = IxhInk,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -1839,7 +1915,7 @@ fun IxhTopBrandHeader(
             if (onSearchClick != null) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clickable(role = Role.Button, onClick = onSearchClick)
                         .testTag("header_search_button"),
                     contentAlignment = Alignment.Center
@@ -1872,8 +1948,9 @@ fun IxhTopBrandHeader(
 
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .clickable(role = Role.Button, onClick = onNotificationsClick)
+                    .semantics { semanticsContentDescription = "Notifikasi ($unreadNotificationCount belum dibaca)" }
                     .testTag("header_notifications_button"),
                 contentAlignment = Alignment.Center
             ) {
@@ -1921,8 +1998,9 @@ fun IxhTopBrandHeader(
 
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .clickable(role = Role.Button, onClick = onProfileClick)
+                    .semantics { semanticsContentDescription = "Profil dan Akun" }
                     .testTag("header_profile_button"),
                 contentAlignment = Alignment.Center
             ) {
@@ -2100,38 +2178,46 @@ fun IxhOrganicGreetingCard(
                         }
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(design.resolvedSurface)
-                                .border(1.8.dp, design.resolvedOutline, RoundedCornerShape(999.dp))
-                                .clickable(onClick = onSyncStatusClick)
-                                .padding(horizontal = 9.dp, vertical = 3.dp)
-                                .testTag("greeting_sync_pill")
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Button, onClick = onSyncStatusClick)
+                                .testTag("greeting_sync_pill"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = if (pendingSyncCount > 0) "Lokal • $pendingSyncCount Antrean" else syncStatusLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = design.resolvedInk,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 9.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(design.resolvedSurface)
+                                    .border(1.8.dp, design.resolvedOutline, RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = if (pendingSyncCount > 0) "Lokal • $pendingSyncCount Antrean" else syncStatusLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = design.resolvedInk,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 9.5.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(9.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = greetingTitle,
                         style = MaterialTheme.typography.labelLarge,
                         color = IxhInk,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = userName,
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = IxhInk,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
@@ -2139,7 +2225,7 @@ fun IxhOrganicGreetingCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = IxhInk,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2173,7 +2259,7 @@ fun IxhOrganicGreetingCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .neubrutalShadow(
                         enabled = !isGlass,
                         cornerRadius = 15.dp,
@@ -2184,8 +2270,8 @@ fun IxhOrganicGreetingCard(
                     .clip(searchDockShape)
                     .background(design.resolvedSurface, searchDockShape)
                     .border(2.2.dp, design.resolvedOutline, searchDockShape)
-                    .clickable(onClick = onSearchBarClick)
-                    .padding(horizontal = 12.dp)
+                    .clickable(role = Role.Button, onClick = onSearchBarClick)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
                     .testTag("dashboard_global_search_bar"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -2206,7 +2292,7 @@ fun IxhOrganicGreetingCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = design.resolvedTextSecondary,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2434,7 +2520,7 @@ fun IxhSculptedSectionHeader(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = design.resolvedInk,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -2442,18 +2528,26 @@ fun IxhSculptedSectionHeader(
             Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(design.resolvedSurface)
-                    .border(1.6.dp, design.resolvedOutline, RoundedCornerShape(10.dp))
-                    .clickable(onClick = onActionClick)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = onActionClick),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = design.resolvedInk
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(design.resolvedSurface)
+                        .border(1.6.dp, design.resolvedOutline, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = design.resolvedInk,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -2522,7 +2616,7 @@ fun IxhSculptedFilterChip(
     val chipShape = RoundedCornerShape(topStart = 15.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 16.dp)
     Box(
         modifier = modifier
-            .heightIn(min = 38.dp)
+            .heightIn(min = 48.dp)
             .neubrutalShadow(
                 enabled = !design.isGlass,
                 cornerRadius = 12.dp,
@@ -2533,7 +2627,7 @@ fun IxhSculptedFilterChip(
             .clip(chipShape)
             .background(if (selected) selectedBg else design.resolvedSurface, chipShape)
             .border(if (selected) 2.2.dp else 1.6.dp, design.resolvedOutline, chipShape)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -2542,7 +2636,8 @@ fun IxhSculptedFilterChip(
             fontSize = 11.sp,
             fontWeight = FontWeight.ExtraBold,
             color = if (selected) selectedText else design.resolvedInk,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -2606,6 +2701,8 @@ fun IxhStyledTextField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
     minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    fontFamily: FontFamily? = null,
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
@@ -2671,10 +2768,12 @@ fun IxhStyledTextField(
                 } else null,
                 singleLine = singleLine,
                 minLines = minLines,
+                maxLines = maxLines,
                 shape = fieldShape,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     color = design.resolvedInk,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = fontFamily
                 ),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
@@ -2791,7 +2890,7 @@ fun IxhSubScreenTopBar(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clickable(role = Role.Button, onClick = onBack)
                 .testTag("subscreen_back_button"),
             contentAlignment = Alignment.Center
@@ -2825,7 +2924,7 @@ fun IxhSubScreenTopBar(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
             color = design.resolvedInk,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
@@ -3013,4 +3112,235 @@ fun IxhBottomNavigationBar(
         modifier = modifier,
         windowInsets = windowInsets
     )
+}
+
+@Composable
+fun IxhNotificationPermissionRationaleDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val design = LocalIxhDesign.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = design.resolvedSurface,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IxhCircleIcon(
+                    icon = Icons.Outlined.NotificationsActive,
+                    bgColor = IxhYellow,
+                    size = 38.dp
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Izinkan Notifikasi Pengingat?",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = design.resolvedInk,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        text = {
+            Text(
+                text = "IX-H Hub membutuhkan izin notifikasi agar dapat mengirim pengingat jadwal malam (20.00 WIB) dan pengingat tugas H-1 langsung ke perangkat Anda. Data kelas tetap tersimpan meskipun izin tidak diaktifkan.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = design.resolvedTextSecondary
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Izinkan", fontWeight = FontWeight.ExtraBold, color = design.resolvedInk)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Nanti Saja", color = design.resolvedTextSecondary)
+            }
+        }
+    )
+}
+
+/**
+ * Mengelola permintaan izin POST_NOTIFICATIONS Android 13+ secara kontekstual
+ * dengan dialog penjelasan singkat sebelum memunculkan dialog izin sistem.
+ */
+@Composable
+fun rememberNotificationPermissionRequester(
+    onResolved: () -> Unit
+): () -> Unit {
+    val context = LocalContext.current
+    var showRationale by remember { mutableStateOf(false) }
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        IxhNotificationHelper.markRationaleHandled(context)
+        if (granted) {
+            IxhNotificationHelper.ensureNotificationChannels(context)
+        }
+        onResolved()
+    }
+
+    if (showRationale) {
+        IxhNotificationPermissionRationaleDialog(
+            onConfirm = {
+                showRationale = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    onResolved()
+                }
+            },
+            onDismiss = {
+                showRationale = false
+                IxhNotificationHelper.markRationaleHandled(context)
+                onResolved()
+            }
+        )
+    }
+
+    return {
+        if (IxhNotificationHelper.shouldOfferNotificationRationale(context)) {
+            showRationale = true
+        } else {
+            onResolved()
+        }
+    }
+}
+
+/**
+ * Kartu informasi izin notifikasi, exact alarm Android 12+, dan panduan baterai non-koersif.
+ */
+@Composable
+fun IxhReminderReliabilityCard(
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val design = LocalIxhDesign.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var status by remember { mutableStateOf(IxhNotificationHelper.getReliabilityStatus(context)) }
+    var showRationaleDialog by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                status = IxhNotificationHelper.getReliabilityStatus(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        IxhNotificationHelper.markRationaleHandled(context)
+        if (granted) {
+            IxhNotificationHelper.ensureNotificationChannels(context)
+        }
+        status = IxhNotificationHelper.getReliabilityStatus(context)
+    }
+
+    if (showRationaleDialog) {
+        IxhNotificationPermissionRationaleDialog(
+            onConfirm = {
+                showRationaleDialog = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    runCatching { context.startActivity(IxhNotificationHelper.openAppNotificationSettingsIntent(context)) }
+                }
+            },
+            onDismiss = {
+                showRationaleDialog = false
+                IxhNotificationHelper.markRationaleHandled(context)
+            }
+        )
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (status.shouldShowPermissionPrompt) {
+            IxhAlertBanner(
+                title = "Izin Notifikasi Belum Aktif",
+                text = "Aktifkan izin notifikasi perangkat agar pengingat tugas H-1 dan jadwal pukul 20.00 WIB dapat tampil.",
+                tone = ChipTone.YELLOW,
+                icon = Icons.Outlined.Notifications,
+                actionText = "Aktifkan Izin",
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !status.postNotificationGranted) {
+                        showRationaleDialog = true
+                    } else {
+                        runCatching { context.startActivity(IxhNotificationHelper.openAppNotificationSettingsIntent(context)) }
+                    }
+                }
+            )
+        }
+
+        if (status.shouldShowPermissionPrompt.not() && status.shouldShowBatteryOrDelayGuidance) {
+            IxhCard(
+                backgroundColor = IxhBlueBg,
+                leftStripeColor = IxhBlue,
+                contentPadding = PaddingValues(13.dp)
+            ) {
+                Text(
+                    text = "KEANDALAN PENGINGAT & BATERAI",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = design.resolvedInfoText
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                val notes = buildList {
+                    if (!status.exactAlarmPermitted) {
+                        add("Izin alarm presisi belum diaktifkan, sehingga pengingat tetap berjalan otomatis namun dapat bergeser beberapa menit.")
+                    }
+                    if (!status.ignoringBatteryOptimizations) {
+                        add("Pada beberapa perangkat, penghemat baterai dapat menunda pengingat latar belakang. Jika terasa terlambat, Anda dapat memilih mode 'Tidak dibatasi' di pengaturan baterai aplikasi (opsional).")
+                    }
+                }.joinToString("\n\n")
+                Text(
+                    text = notes,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = design.resolvedInk
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                if (!status.exactAlarmPermitted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    IxhSecondaryButton(
+                        text = "Buka Izin Alarm Tepat Waktu",
+                        icon = Icons.Outlined.Settings,
+                        onClick = {
+                            runCatching { context.startActivity(IxhNotificationHelper.openExactAlarmSettingsIntent(context)) }
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+                if (!status.ignoringBatteryOptimizations) {
+                    IxhSecondaryButton(
+                        text = "Panduan Pengaturan Baterai",
+                        icon = Icons.Outlined.Settings,
+                        onClick = {
+                            runCatching { context.startActivity(IxhNotificationHelper.openAppDetailsSettingsIntent(context)) }
+                        }
+                    )
+                }
+            }
+        } else if (!status.shouldShowPermissionPrompt) {
+            IxhAlertBanner(
+                title = "Pengingat Siap Berjalan",
+                text = "Notifikasi, alarm pengingat 20.00 WIB, dan H-1 tugas aktif tanpa pembatasan baterai.",
+                tone = ChipTone.GREEN,
+                icon = Icons.Outlined.CheckCircle
+            )
+        }
+    }
 }
