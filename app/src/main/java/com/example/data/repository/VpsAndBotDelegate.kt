@@ -6,6 +6,7 @@ import com.example.data.local.IxHubDao
 import com.example.data.remote.PterodactylPowerRequest
 import com.example.data.remote.VpsNetworkClient
 import com.example.data.remote.VpsSyncPayload
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -106,17 +107,25 @@ internal class VpsAndBotDelegate(private val dao: IxHubDao) {
                     IllegalArgumentException("URL VPS dan Token API belum dikonfigurasi.")
                 )
             }
+            val validUrlResult = VpsNetworkClient.validateAndNormalizeVpsUrl(baseUrl)
+            if (validUrlResult.isFailure) {
+                return@withContext Result.failure(
+                    validUrlResult.exceptionOrNull() ?: IllegalArgumentException("Format URL VPS tidak valid.")
+                )
+            }
             try {
-                val api = VpsNetworkClient.create(baseUrl)
-                val response = api.checkHealth("Bearer $apiKey")
+                val api = VpsNetworkClient.create(validUrlResult.getOrThrow())
+                val response = api.checkHealth("Bearer ${apiKey.trim()}")
                 if (response.isSuccessful) {
                     val body = response.body()
-                    Result.success("Terhubung ke ${body?.serverName ?: baseUrl} (Sesi: ${body?.botSession ?: "Aktif"})")
+                    Result.success("Terhubung ke ${body?.serverName ?: baseUrl.trim()} (Sesi: ${body?.botSession ?: "Aktif"})")
                 } else {
-                    Result.failure(Exception("HTTP ${response.code()} dari server VPS"))
+                    Result.failure(Exception("Server VPS merespons HTTP ${response.code()}."))
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Result.failure(e)
+                Result.failure(IllegalStateException(VpsNetworkClient.mapNetworkErrorMessage(e), e))
             }
         }
 
@@ -127,17 +136,23 @@ internal class VpsAndBotDelegate(private val dao: IxHubDao) {
         confirmedCash: Int,
         presentCount: Int
     ): Result<String> = withContext(Dispatchers.IO) {
-        val pendingCount = dao.getPendingSyncCount()
+        val pendingCount = runCatching { dao.getPendingSyncCount() }.getOrDefault(0)
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             return@withContext Result.failure(
                 IllegalArgumentException("URL VPS dan Token API belum diisi di Pengaturan. ($pendingCount perubahan tersimpan aman di antrean lokal)")
             )
         }
+        val validUrlResult = VpsNetworkClient.validateAndNormalizeVpsUrl(baseUrl)
+        if (validUrlResult.isFailure) {
+            return@withContext Result.failure(
+                validUrlResult.exceptionOrNull() ?: IllegalArgumentException("Format URL VPS tidak valid.")
+            )
+        }
         try {
             val todayDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-            val api = VpsNetworkClient.create(baseUrl)
+            val api = VpsNetworkClient.create(validUrlResult.getOrThrow())
             val response = api.syncClassData(
-                authHeader = "Bearer $apiKey",
+                authHeader = "Bearer ${apiKey.trim()}",
                 payload = VpsSyncPayload(
                     totalStudents = totalStudents,
                     confirmedCashBalance = confirmedCash,
@@ -149,13 +164,16 @@ internal class VpsAndBotDelegate(private val dao: IxHubDao) {
                 dao.markAllSyncQueueSynced()
                 Result.success("Sinkronisasi VPS berhasil ($pendingCount antrean lokal disinkronkan • ${response.body()?.message ?: "200 OK"})")
             } else {
-                val errText = "HTTP ${response.code()} saat sinkronisasi VPS"
-                dao.markPendingSyncQueueFailed(errText)
-                Result.failure(Exception(errText))
+                val errText = "Server VPS menolak permintaan (HTTP ${response.code()})."
+                runCatching { dao.markPendingSyncQueueFailed(errText) }
+                Result.failure(IllegalStateException(errText))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            dao.markPendingSyncQueueFailed(e.message ?: "Koneksi gagal")
-            Result.failure(e)
+            val friendly = VpsNetworkClient.mapNetworkErrorMessage(e)
+            runCatching { dao.markPendingSyncQueueFailed(friendly) }
+            Result.failure(IllegalStateException(friendly, e))
         }
     }
 
@@ -169,19 +187,27 @@ internal class VpsAndBotDelegate(private val dao: IxHubDao) {
                 IllegalArgumentException("Panel Pterodactyl belum dikonfigurasi (URL/Token kosong).")
             )
         }
+        val validUrlResult = VpsNetworkClient.validateAndNormalizeVpsUrl(baseUrl)
+        if (validUrlResult.isFailure) {
+            return@withContext Result.failure(
+                validUrlResult.exceptionOrNull() ?: IllegalArgumentException("Format URL VPS tidak valid.")
+            )
+        }
         try {
-            val api = VpsNetworkClient.create(baseUrl)
+            val api = VpsNetworkClient.create(validUrlResult.getOrThrow())
             val response = api.sendPterodactylPower(
-                authHeader = "Bearer $apiKey",
+                authHeader = "Bearer ${apiKey.trim()}",
                 request = PterodactylPowerRequest(signal = signal)
             )
             if (response.isSuccessful) {
                 Result.success("Perintah '$signal' diterima oleh node Pterodactyl")
             } else {
-                Result.failure(Exception("HTTP ${response.code()} dari panel Pterodactyl"))
+                Result.failure(IllegalStateException("Panel Pterodactyl merespons HTTP ${response.code()}."))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(IllegalStateException(VpsNetworkClient.mapNetworkErrorMessage(e), e))
         }
     }
 }

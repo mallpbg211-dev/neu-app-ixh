@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -117,6 +118,7 @@ import com.example.ui.theme.IxhWhite
 import com.example.ui.theme.IxhYellow
 import com.example.ui.theme.IxhYellowLight
 import com.example.ui.theme.LocalIxhDesign
+import com.example.ui.viewmodel.ActivityLogsUiState
 import com.example.ui.viewmodel.AppScreenRoute
 import com.example.ui.viewmodel.BotConnectionState
 import com.example.ui.viewmodel.ClassSettingsState
@@ -2874,13 +2876,17 @@ fun ActivityLogsScreen(
     logs: List<ActivityLogEntity>,
     onOpenLogDetail: (ActivityLogEntity) -> Unit,
     onExportToast: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    uiState: ActivityLogsUiState = ActivityLogsUiState(isLoading = false),
+    onRetry: () -> Unit = {}
 ) {
     val isAdmin = activeUser.role == UserRole.ADMIN.name
+    val design = LocalIxhDesign.current
     var showLockedPengurusDemo by remember { mutableStateOf(!isAdmin) }
     var searchQuery by remember { mutableStateOf("") }
     var filterCat by remember { mutableIntStateOf(0) }
     var filterRole by remember { mutableIntStateOf(0) }
+    var visibleLimit by remember { mutableIntStateOf(30) }
     val cats = listOf("Semua", "Sistem", "Backup", "Lunas", "Kas", "Absensi", "Jadwal", "Tugas", "Pengumuman", "Role", "Hapus", "Berhenti")
     val roles = listOf("Semua Role", "ADMIN", "PENGURUS", "SISWA")
 
@@ -2898,11 +2904,17 @@ fun ActivityLogsScreen(
             onBack = onBack,
             rightContent = {
                 if (isAdmin) {
-                    IxhStatusChip(
-                        text = if (showLockedPengurusDemo) "Mode Admin" else "Cek Kunci Pengurus",
-                        tone = ChipTone.OUTLINE_YELLOW,
-                        modifier = Modifier.clickable { showLockedPengurusDemo = !showLockedPengurusDemo }
-                    )
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button) { showLockedPengurusDemo = !showLockedPengurusDemo },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        IxhStatusChip(
+                            text = if (showLockedPengurusDemo) "Mode Admin" else "Cek Kunci Pengurus",
+                            tone = ChipTone.OUTLINE_YELLOW
+                        )
+                    }
                 }
             }
         )
@@ -2928,13 +2940,13 @@ fun ActivityLogsScreen(
                         text = "Halaman Khusus Admin",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhInk
+                        color = design.resolvedInk
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Audit Log mencatat seluruh operasi penting (CREATE, UPDATE, DELETE, BACKUP, RESTORE, ROLE_CHANGE) secara permanen dan hanya dapat diakses oleh Admin.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IxhTextSecondary,
+                        color = design.resolvedTextSecondary,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -2956,7 +2968,10 @@ fun ActivityLogsScreen(
 
             IxhStyledTextField(
                 value = searchQuery,
-                onValueChange = { searchQuery = it },
+                onValueChange = {
+                    searchQuery = it
+                    visibleLimit = 30
+                },
                 placeholder = "Cari pelaku, aksi, target, atau jenis operasi...",
                 leadingIcon = Icons.Outlined.Search,
                 testTag = "audit_log_search_input"
@@ -2965,7 +2980,10 @@ fun ActivityLogsScreen(
             IxhSegmentedTabs(
                 tabs = roles,
                 selectedIndex = filterRole,
-                onTabSelected = { filterRole = it }
+                onTabSelected = {
+                    filterRole = it
+                    visibleLimit = 30
+                }
             )
 
             Row(
@@ -2978,33 +2996,90 @@ fun ActivityLogsScreen(
                     IxhSculptedFilterChip(
                         label = label,
                         selected = filterCat == idx,
-                        onClick = { filterCat = idx }
+                        onClick = {
+                            filterCat = idx
+                            visibleLimit = 30
+                        }
                     )
                 }
             }
 
-            val filtered = logs.filter { log ->
-                val matchesCat = filterCat == 0 || log.category.equals(cats[filterCat], ignoreCase = true)
-                val matchesRole = filterRole == 0 || log.actorRole.equals(roles[filterRole], ignoreCase = true)
+            val selectedCat = cats.getOrElse(filterCat) { "Semua" }
+            val selectedRole = roles.getOrElse(filterRole) { "Semua Role" }
+            val filtered = remember(logs, searchQuery, selectedCat, selectedRole) {
                 val q = searchQuery.trim()
-                val matchesQuery = q.isBlank() ||
-                    log.actorName.contains(q, ignoreCase = true) ||
-                    log.actionTitle.contains(q, ignoreCase = true) ||
-                    log.detailText.contains(q, ignoreCase = true) ||
-                    log.targetUser.contains(q, ignoreCase = true) ||
-                    log.operationType.contains(q, ignoreCase = true)
-                matchesCat && matchesRole && matchesQuery
+                logs.filter { log ->
+                    val matchesCat = selectedCat == "Semua" || log.category.equals(selectedCat, ignoreCase = true)
+                    val matchesRole = selectedRole == "Semua Role" || log.actorRole.equals(selectedRole, ignoreCase = true)
+                    val matchesQuery = q.isBlank() ||
+                        log.actorName.contains(q, ignoreCase = true) ||
+                        log.actionTitle.contains(q, ignoreCase = true) ||
+                        log.detailText.contains(q, ignoreCase = true) ||
+                        log.targetUser.contains(q, ignoreCase = true) ||
+                        log.operationType.contains(q, ignoreCase = true)
+                    matchesCat && matchesRole && matchesQuery
+                }
             }
 
-            if (filtered.isEmpty()) {
+            val errMsg = uiState.errorMessage
+            if (uiState.isLoading && logs.isEmpty()) {
+                IxhCard(backgroundColor = IxhWhite) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.2.dp,
+                            color = design.resolvedInk
+                        )
+                        Text(
+                            text = "Memuat riwayat Audit Log...",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = design.resolvedTextSecondary
+                        )
+                    }
+                }
+            } else if (!errMsg.isNullOrBlank()) {
+                IxhCard(backgroundColor = design.resolvedErrorBg, borderColor = IxhRed) {
+                    Text(
+                        text = errMsg,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = design.resolvedErrorText
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    IxhSecondaryButton(
+                        text = "Coba Lagi",
+                        icon = Icons.Outlined.Refresh,
+                        onClick = onRetry,
+                        testTag = "audit_logs_retry_button"
+                    )
+                }
+            } else if (filtered.isEmpty()) {
+                val hasActiveFilters = searchQuery.isNotBlank() || filterCat != 0 || filterRole != 0
                 IxhEmptyStateCard(
-                    title = "Belum ada entri audit log.",
-                    subtitle = "Setiap aksi penting (pembuatan akun, perubahan kas, absensi, backup/restore, dan perubahan role) otomatis tercatat di sini.",
+                    title = if (hasActiveFilters) "Tidak ada entri yang cocok." else "Belum ada entri audit log.",
+                    subtitle = if (hasActiveFilters) {
+                        "Ubah kata kunci pencarian atau atur ulang filter kategori/role."
+                    } else {
+                        "Setiap aksi penting (pembuatan akun, perubahan kas, absensi, backup/restore, dan perubahan role) otomatis tercatat di sini."
+                    },
                     mascotState = BlobMascotState.IDLE,
+                    actionText = if (hasActiveFilters) "Reset Filter" else null,
+                    onActionClick = if (hasActiveFilters) {
+                        {
+                            searchQuery = ""
+                            filterCat = 0
+                            filterRole = 0
+                        }
+                    } else null,
                     testTag = "audit_logs_empty_state"
                 )
             } else {
-                filtered.forEach { log ->
+                filtered.take(visibleLimit).forEach { log ->
                     val (tone, stripe) = when (log.category) {
                         "Lunas", "Sistem", "Backup" -> ChipTone.GREEN to IxhGreen
                         "Hapus", "Berhenti" -> ChipTone.RED to IxhRed
@@ -3022,30 +3097,36 @@ fun ActivityLogsScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            IxhStatusChip(text = log.category, tone = tone)
-                            IxhStatusChip(text = log.operationType, tone = ChipTone.OUTLINE_YELLOW)
-                            IxhStatusChip(text = log.statusLabel, tone = statusTone)
+                            IxhStatusChip(text = log.category.ifBlank { "Sistem" }, tone = tone)
+                            IxhStatusChip(text = log.operationType.ifBlank { "UPDATE" }, tone = ChipTone.OUTLINE_YELLOW)
+                            IxhStatusChip(text = log.statusLabel.ifBlank { "BERHASIL" }, tone = statusTone)
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = log.timeWib,
+                            text = log.timeWib.ifBlank { log.dayHeader.ifBlank { "-" } },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = LocalIxhDesign.current.resolvedTextSecondary
+                            color = design.resolvedTextSecondary
                         )
                         Spacer(modifier = Modifier.height(7.dp))
                         Text(
-                            text = "${log.actorName} (${log.actorRole}) — ${log.actionTitle}",
+                            text = "${log.actorName.ifBlank { "Sistem" }} (${log.actorRole.ifBlank { "-" }}) — ${log.actionTitle.ifBlank { "Aktivitas Tercatat" }}",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = design.resolvedInk
                         )
                         Text(
-                            text = log.detailText,
+                            text = log.detailText.ifBlank { "-" },
                             style = MaterialTheme.typography.bodySmall,
-                            color = IxhTextSecondary
+                            color = design.resolvedTextSecondary
                         )
                     }
+                }
+                if (filtered.size > visibleLimit) {
+                    IxhSecondaryButton(
+                        text = "Muat Lebih Banyak (${filtered.size - visibleLimit} entri lagi)",
+                        onClick = { visibleLimit += 30 }
+                    )
                 }
             }
 
@@ -3058,11 +3139,13 @@ fun ActivityLogsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ActivityLogDetailScreen(
     log: ActivityLogEntity?,
     onBack: () -> Unit
 ) {
+    val design = LocalIxhDesign.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -3087,23 +3170,27 @@ fun ActivityLogDetailScreen(
                 hasHardShadow = true,
                 contentPadding = PaddingValues(16.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IxhStatusChip(text = log.category, tone = ChipTone.NEUTRAL)
-                    IxhStatusChip(text = log.operationType, tone = ChipTone.BLUE)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    IxhStatusChip(text = log.category.ifBlank { "Sistem" }, tone = ChipTone.NEUTRAL)
+                    IxhStatusChip(text = log.operationType.ifBlank { "UPDATE" }, tone = ChipTone.BLUE)
                     IxhStatusChip(
-                        text = log.statusLabel,
+                        text = log.statusLabel.ifBlank { "BERHASIL" },
                         tone = if (log.statusLabel == "GAGAL") ChipTone.RED else ChipTone.GREEN
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = log.actionTitle,
+                    text = log.actionTitle.ifBlank { "Aktivitas Tercatat" },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
                     color = IxhInk
                 )
                 Text(
-                    text = "${log.dayHeader} • ${log.timeWib}",
+                    text = "${log.dayHeader.ifBlank { "HARI INI" }} • ${log.timeWib.ifBlank { "-" }}",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
                     color = IxhInk.copy(alpha = 0.8f)
@@ -3119,28 +3206,40 @@ fun ActivityLogDetailScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .neubrutalShadow(enabled = true, cornerRadius = 14.dp, offsetY = 3.dp, offsetX = 2.dp)
+                        .neubrutalShadow(
+                            enabled = !design.isGlass,
+                            cornerRadius = 14.dp,
+                            offsetY = 3.dp,
+                            offsetX = 2.dp,
+                            shadowColor = design.resolvedShadowColor
+                        )
                         .clip(diffShape)
-                        .background(IxhRedBg, diffShape)
-                        .border(2.2.dp, IxhInk, diffShape)
+                        .background(design.resolvedErrorBg, diffShape)
+                        .border(2.2.dp, design.resolvedOutline, diffShape)
                         .padding(12.dp)
                 ) {
-                    Text("SEBELUM", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = IxhRed)
+                    Text("SEBELUM", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = design.resolvedErrorText)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(log.beforeValue, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = IxhInk)
+                    Text(log.beforeValue.ifBlank { "-" }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = design.resolvedInk)
                 }
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .neubrutalShadow(enabled = true, cornerRadius = 14.dp, offsetY = 3.dp, offsetX = 2.dp)
+                        .neubrutalShadow(
+                            enabled = !design.isGlass,
+                            cornerRadius = 14.dp,
+                            offsetY = 3.dp,
+                            offsetX = 2.dp,
+                            shadowColor = design.resolvedShadowColor
+                        )
                         .clip(diffShape)
-                        .background(IxhGreenBg, diffShape)
-                        .border(2.2.dp, IxhInk, diffShape)
+                        .background(design.resolvedSuccessBg, diffShape)
+                        .border(2.2.dp, design.resolvedOutline, diffShape)
                         .padding(12.dp)
                 ) {
-                    Text("SESUDAH", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = IxhGreenText)
+                    Text("SESUDAH", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = design.resolvedSuccessText)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(log.afterValue, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = IxhInk)
+                    Text(log.afterValue.ifBlank { "-" }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = design.resolvedInk)
                 }
             }
 
@@ -3149,13 +3248,13 @@ fun ActivityLogDetailScreen(
                     text = "INFORMASI PELAKU & PERANGKAT",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = IxhInk
+                    color = design.resolvedInk
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Pelaku: ${log.actorName} (${log.actorRole})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = IxhInk)
-                Text("Target: ${log.targetUser}", style = MaterialTheme.typography.bodySmall, color = IxhInk)
-                Text("Alasan: ${log.reason}", style = MaterialTheme.typography.bodySmall, color = IxhTextSecondary)
-                Text("Perangkat: ${log.deviceName}", style = MaterialTheme.typography.labelSmall, color = IxhTextSecondary)
+                Text("Pelaku: ${log.actorName.ifBlank { "Sistem" }} (${log.actorRole.ifBlank { "-" }})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = design.resolvedInk)
+                Text("Target: ${log.targetUser.ifBlank { "-" }}", style = MaterialTheme.typography.bodySmall, color = design.resolvedInk)
+                Text("Alasan: ${log.reason.ifBlank { "-" }}", style = MaterialTheme.typography.bodySmall, color = design.resolvedTextSecondary)
+                Text("Perangkat: ${log.deviceName.ifBlank { "Android • IX-H HUB 1.0" }}", style = MaterialTheme.typography.labelSmall, color = design.resolvedTextSecondary)
             }
         }
     }

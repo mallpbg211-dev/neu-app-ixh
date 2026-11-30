@@ -102,6 +102,15 @@ import com.example.ui.theme.IxhCream
 import com.example.ui.theme.IxhGreen
 import com.example.ui.theme.IxhGreenBg
 import com.example.ui.theme.IxhInk
+import com.example.ui.theme.IxhPopCoral
+import com.example.ui.theme.IxhPopCoralBg
+import com.example.ui.theme.IxhPopLavender
+import com.example.ui.theme.IxhPopLavenderBg
+import com.example.ui.theme.IxhPopMint
+import com.example.ui.theme.IxhPopMintBg
+import com.example.ui.theme.IxhPopPink
+import com.example.ui.theme.IxhPopSky
+import com.example.ui.theme.IxhPopSkyBg
 import com.example.ui.theme.IxhRed
 import com.example.ui.theme.IxhRedBg
 import com.example.ui.theme.IxhSurfaceMuted
@@ -211,6 +220,7 @@ fun DashboardScreen(
         }
 
         // Bento Summary Grid (Real Data from Room SQLite)
+        val bentoDesign = LocalIxhDesign.current
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -220,15 +230,16 @@ fun DashboardScreen(
                     modifier = Modifier
                         .weight(1f)
                         .testTag("dashboard_attendance_summary_card"),
+                    backgroundColor = IxhPopMintBg,
                     hasHardShadow = true,
                     contentPadding = PaddingValues(0.dp),
                     onClick = { onSelectMainTab(MainNavTab.ABSENSI) }
                 ) {
-                    // Sculpted Top Header Band
+                    // Sculpted Top Header Band (Pop Mint)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(IxhYellowLight)
+                            .background(IxhPopMint)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -241,7 +252,7 @@ fun DashboardScreen(
                         )
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.ABSENSI, size = 20.dp)
                     }
-                    Box(modifier = Modifier.fillMaxWidth().height(1.8.dp).background(IxhInk))
+                    Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(bentoDesign.resolvedOutline))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -252,20 +263,20 @@ fun DashboardScreen(
                                 text = "$presentCount / $totalStudents",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = IxhInk
+                                color = bentoDesign.resolvedInk
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (presentCount > 0) IxhGreenBg else IxhSurfaceMuted)
-                                    .border(1.4.dp, IxhInk, RoundedCornerShape(8.dp))
+                                    .background(if (presentCount > 0) IxhPopMint else bentoDesign.resolvedSurfaceMuted)
+                                    .border(1.6.dp, bentoDesign.resolvedOutline, RoundedCornerShape(8.dp))
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = attendancePctLabel,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = IxhInk,
+                                    color = if (presentCount > 0) IxhInk else bentoDesign.resolvedInk,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                             }
@@ -275,18 +286,18 @@ fun DashboardScreen(
                             progress = { attendanceProgress },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(9.dp)
+                                .height(10.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .border(1.5.dp, IxhInk, RoundedCornerShape(6.dp)),
-                            color = IxhGreen,
-                            trackColor = IxhSurfaceMuted
+                                .border(1.8.dp, bentoDesign.resolvedOutline, RoundedCornerShape(6.dp)),
+                            color = IxhPopMint,
+                            trackColor = bentoDesign.resolvedSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = if (totalStudents == 0) "Belum ada anggota" else "Ketuk untuk kelola absensi →",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = IxhTextSecondary
+                            color = bentoDesign.resolvedTextSecondary
                         )
                     }
                 }
@@ -295,7 +306,7 @@ fun DashboardScreen(
                     modifier = Modifier
                         .weight(1f)
                         .testTag("dashboard_cash_summary_card"),
-                    backgroundColor = IxhYellowSoft,
+                    backgroundColor = IxhPopLavenderBg,
                     hasHardShadow = true,
                     contentPadding = PaddingValues(0.dp),
                     onClick = {
@@ -303,11 +314,11 @@ fun DashboardScreen(
                         onSelectMainTab(MainNavTab.KAS)
                     }
                 ) {
-                    // Bold Charcoal Header Band with Yellow Text
+                    // Bold Pop Lavender Header Band
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(IxhInk)
+                            .background(IxhPopLavender)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -316,10 +327,11 @@ fun DashboardScreen(
                             text = "SALDO KAS IX-H",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhYellow
+                            color = IxhInk
                         )
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.KAS, size = 20.dp)
                     }
+                    Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(bentoDesign.resolvedOutline))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -329,7 +341,7 @@ fun DashboardScreen(
                             text = formatRupiah(netCashBalance),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk,
+                            color = bentoDesign.resolvedInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -343,7 +355,7 @@ fun DashboardScreen(
                             text = if (unpaidCount > 0) "$unpaidCount siswa belum lunas" else "Buku kas kelas aktif →",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (unpaidCount > 0) IxhAmber else IxhInk
+                            color = if (unpaidCount > 0) bentoDesign.resolvedWarningText else bentoDesign.resolvedInk
                         )
                     }
                 }
@@ -356,6 +368,7 @@ fun DashboardScreen(
 
                 IxhCard(
                     modifier = Modifier.weight(1f),
+                    backgroundColor = IxhPopMintBg,
                     hasHardShadow = true,
                     contentPadding = PaddingValues(0.dp),
                     onClick = { onNavigateRoute(AppScreenRoute.STUDENT_MY_ATTENDANCE) }
@@ -363,7 +376,7 @@ fun DashboardScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(IxhYellowLight)
+                            .background(IxhPopMint)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -376,7 +389,7 @@ fun DashboardScreen(
                         )
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.ABSENSI, size = 20.dp)
                     }
-                    Box(modifier = Modifier.fillMaxWidth().height(1.8.dp).background(IxhInk))
+                    Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(bentoDesign.resolvedOutline))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -386,18 +399,18 @@ fun DashboardScreen(
                             text = "$myPresent / $myTotal hari",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = bentoDesign.resolvedInk
                         )
                         Spacer(modifier = Modifier.height(7.dp))
                         LinearProgressIndicator(
                             progress = { if (myTotal > 0) myPresent.toFloat() / myTotal.toFloat() else 0f },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(9.dp)
+                                .height(10.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .border(1.5.dp, IxhInk, RoundedCornerShape(6.dp)),
-                            color = IxhGreen,
-                            trackColor = IxhSurfaceMuted
+                                .border(1.8.dp, bentoDesign.resolvedOutline, RoundedCornerShape(6.dp)),
+                            color = IxhPopMint,
+                            trackColor = bentoDesign.resolvedSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         IxhStatusChip(
@@ -409,7 +422,7 @@ fun DashboardScreen(
 
                 IxhCard(
                     modifier = Modifier.weight(1f),
-                    backgroundColor = IxhYellowSoft,
+                    backgroundColor = IxhPopLavenderBg,
                     hasHardShadow = true,
                     contentPadding = PaddingValues(0.dp),
                     onClick = { onNavigateRoute(AppScreenRoute.STUDENT_MY_BILLS) }
@@ -417,7 +430,7 @@ fun DashboardScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(IxhInk)
+                            .background(IxhPopLavender)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -426,10 +439,11 @@ fun DashboardScreen(
                             text = "TAGIHANKU",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhYellow
+                            color = IxhInk
                         )
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.TAGIHAN, size = 20.dp)
                     }
+                    Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(bentoDesign.resolvedOutline))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -443,7 +457,7 @@ fun DashboardScreen(
                             },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = bentoDesign.resolvedInk
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         IxhStatusChip(
@@ -455,7 +469,7 @@ fun DashboardScreen(
                             text = "Ketuk kartu tagihan →",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = IxhTextSecondary
+                            color = bentoDesign.resolvedTextSecondary
                         )
                     }
                 }
@@ -497,10 +511,10 @@ fun DashboardScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(34.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(IxhYellow)
-                            .border(1.6.dp, design.resolvedOutline, RoundedCornerShape(9.dp)),
+                            .background(IxhPopSky)
+                            .border(1.8.dp, design.resolvedOutline, RoundedCornerShape(9.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.PENGATURAN, size = 18.dp)
@@ -549,10 +563,10 @@ fun DashboardScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(34.dp)
                             .clip(RoundedCornerShape(9.dp))
-                            .background(IxhYellow)
-                            .border(1.6.dp, design.resolvedOutline, RoundedCornerShape(9.dp)),
+                            .background(IxhPopCoral)
+                            .border(1.8.dp, design.resolvedOutline, RoundedCornerShape(9.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         IxhDualToneSystemIcon(iconType = IxhSystemIconType.ADMIN, size = 18.dp)
@@ -603,19 +617,19 @@ fun DashboardScreen(
                     )
                     .ixhLiquidGlassBackdropSurface(
                         shape = pinShape,
-                        surfaceColor = design.resolvedInfoBg.copy(alpha = if (design.isGlass && !design.lowRamSolidMode) 0.85f else 1f)
+                        surfaceColor = design.resolvedPopSkyBg.copy(alpha = if (design.isGlass && !design.lowRamSolidMode) 0.85f else 1f)
                     )
-                    .border(if (design.isGlass) 1.3.dp else 2.4.dp, design.resolvedOutline, pinShape)
+                    .border(if (design.isGlass) 1.3.dp else 2.6.dp, design.resolvedOutline, pinShape)
                     .clickable { onNavigateRoute(AppScreenRoute.ANNOUNCEMENTS_LIST) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(38.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(IxhWhite)
-                        .border(1.8.dp, IxhInk, RoundedCornerShape(10.dp)),
+                        .background(IxhPopSky)
+                        .border(1.8.dp, design.resolvedOutline, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     IxhDualToneSystemIcon(
@@ -629,25 +643,25 @@ fun DashboardScreen(
                         text = "TERSEMAT • PENGUMUMAN KELAS IX-H",
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhInk
+                        color = design.resolvedInk
                     )
                     Text(
                         text = pinnedAnnouncement.title,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhInk
+                        color = design.resolvedInk
                     )
                     Text(
                         text = "Oleh ${pinnedAnnouncement.authorName} • ${pinnedAnnouncement.timeLabel}",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = IxhTextSecondary
+                        color = design.resolvedTextSecondary
                     )
                 }
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = IxhInk
+                    tint = design.resolvedInk
                 )
             }
         } else {
@@ -669,13 +683,15 @@ fun DashboardScreen(
         IxhSculptedSectionHeader(
             title = "Agenda & Tugas Terdekat",
             actionLabel = "Semua Tugas",
-            onActionClick = { onSelectMainTab(MainNavTab.TUGAS) }
+            onActionClick = { onSelectMainTab(MainNavTab.TUGAS) },
+            markerColor = IxhPopCoral
         )
         Spacer(modifier = Modifier.height(6.dp))
         if (closestAssignment != null) {
             IxhCard(
-                backgroundColor = IxhYellowLight,
+                backgroundColor = IxhPopCoralBg,
                 borderColor = IxhInk,
+                leftStripeColor = IxhPopCoral,
                 hasHardShadow = true,
                 onClick = { onSelectMainTab(MainNavTab.TUGAS) }
             ) {
@@ -758,6 +774,9 @@ fun DashboardScreen(
         val firstSchedule = todaySchedules.firstOrNull { !it.isBreak }
         val schedCardDesign = LocalIxhDesign.current
         IxhCard(
+            backgroundColor = if (firstSchedule != null) IxhPopSkyBg else IxhWhite,
+            leftStripeColor = IxhPopSky,
+            hasHardShadow = firstSchedule != null,
             onClick = { onSelectMainTab(MainNavTab.JADWAL) },
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
         ) {
@@ -821,9 +840,10 @@ fun DashboardScreen(
         IxhOrganicWaveDivider()
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Quick Actions Grid (3x2 Role-Specific with Bold Rounded Dual-Tone Icons)
+        // Quick Actions Grid (3x2 Role-Specific with Vibrant Pop Neubrutal Pods)
         IxhSculptedSectionHeader(
-            title = if (isStudent) "Menu Cepat Siswa" else "Aksi Cepat Kelas IX-H"
+            title = if (isStudent) "Menu Cepat Siswa" else "Aksi Cepat Kelas IX-H",
+            markerColor = IxhPopLavender
         )
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -915,35 +935,57 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 rowItems.forEach { item ->
-                    val podShape = RoundedCornerShape(topStart = 14.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 14.dp)
+                    val podShape = RoundedCornerShape(topStart = 13.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 14.dp)
+                    val tileAccent = when (item.systemIcon) {
+                        IxhSystemIconType.ABSENSI -> IxhPopMint
+                        IxhSystemIconType.KAS -> IxhYellow
+                        IxhSystemIconType.TAGIHAN -> IxhPopLavender
+                        IxhSystemIconType.PANEL_BOT, IxhSystemIconType.TUGAS -> IxhPopCoral
+                        IxhSystemIconType.PENGGUNA, IxhSystemIconType.PENGATURAN -> IxhPopPink
+                        else -> IxhPopSky
+                    }
                     IxhCard(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .heightIn(min = 116.dp)
+                            .heightIn(min = 120.dp)
                             .let { if (item.testTag != null) it.testTag(item.testTag) else it },
                         hasHardShadow = true,
                         onClick = item.onClick,
-                        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 6.dp)
+                        contentPadding = PaddingValues(0.dp)
                     ) {
+                        val design = LocalIxhDesign.current
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .background(tileAccent)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.8.dp)
+                                .background(design.resolvedOutline)
+                        )
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp, horizontal = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            val design = LocalIxhDesign.current
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(42.dp)
                                     .neubrutalShadow(
                                         enabled = !design.isGlass,
                                         cornerRadius = 11.dp,
-                                        offsetX = 1.8.dp,
-                                        offsetY = 2.4.dp,
+                                        offsetX = 2.dp,
+                                        offsetY = 2.6.dp,
                                         shadowColor = design.resolvedShadowColor
                                     )
                                     .clip(podShape)
-                                    .background(IxhYellow)
-                                    .border(if (design.isGlass) 1.2.dp else 2.dp, design.resolvedOutline, podShape),
+                                    .background(tileAccent)
+                                    .border(if (design.isGlass) 1.2.dp else 2.2.dp, design.resolvedOutline, podShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 IxhDualToneSystemIcon(
@@ -966,15 +1008,15 @@ fun DashboardScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(IxhInk)
-                                        .border(1.2.dp, design.resolvedOutline, RoundedCornerShape(8.dp))
+                                        .background(tileAccent)
+                                        .border(1.4.dp, design.resolvedOutline, RoundedCornerShape(8.dp))
                                         .padding(horizontal = 7.dp, vertical = 1.5.dp)
                                 ) {
                                     Text(
                                         text = item.badgeText,
                                         fontSize = 8.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = IxhYellow
+                                        color = IxhInk
                                     )
                                 }
                             }
@@ -1126,22 +1168,35 @@ fun AttendanceMainTabScreen(
             subtitle = "Matriks kehadiran harian & pemantauan siswa ($recordedTotal/$total tercatat)",
             iconType = IxhSystemIconType.ABSENSI,
             trailingContent = {
+                val infoDesign = LocalIxhDesign.current
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .neubrutalShadow(cornerRadius = 999.dp, offsetX = 1.8.dp, offsetY = 2.4.dp)
-                        .clip(CircleShape)
-                        .background(IxhWhite)
-                        .border(2.2.dp, IxhInk, CircleShape)
+                        .size(48.dp)
                         .clickable { showInfoSheet = true },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        Icons.Outlined.Info,
-                        contentDescription = "Arti Status Kehadiran",
-                        tint = IxhInk,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .neubrutalShadow(
+                                enabled = !infoDesign.isGlass,
+                                cornerRadius = 999.dp,
+                                offsetX = 2.dp,
+                                offsetY = 2.6.dp,
+                                shadowColor = infoDesign.resolvedShadowColor
+                            )
+                            .clip(CircleShape)
+                            .background(infoDesign.resolvedSurface)
+                            .border(2.2.dp, infoDesign.resolvedOutline, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = "Arti Status Kehadiran",
+                            tint = infoDesign.resolvedInk,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         )

@@ -75,3 +75,24 @@ val IxhWaHeader = Color(0xFF0B6B5B)
 val IxhWaChatBg = Color(0xFFEAE0CA)
 val IxhWaBubbleSent = Color(0xFFD9FDD3)
 val IxhBlobCheek = Color(0xFFF4A6B0)
+
+// Colorful Pop Neubrutalism Accent Palette (Teruji Kontras Tinggi >= 7.9:1 dengan IxhCharcoal)
+val IxhPopMint = Color(0xFF52E09B)
+val IxhPopMintLight = Color(0xFF8DF0C0)
+val IxhPopMintBg = Color(0xFFC8FAE0)
+
+val IxhPopSky = Color(0xFF67B7FF)
+val IxhPopSkyLight = Color(0xFFA6D8FF)
+val IxhPopSkyBg = Color(0xFFD1EAFF)
+
+val IxhPopCoral = Color(0xFFFF9666)
+val IxhPopCoralLight = Color(0xFFFFC0A3)
+val IxhPopCoralBg = Color(0xFFFFE1D1)
+
+val IxhPopLavender = Color(0xFFC4A5FF)
+val IxhPopLavenderLight = Color(0xFFDFCCFF)
+val IxhPopLavenderBg = Color(0xFFEAE0FF)
+
+val IxhPopPink = Color(0xFFFF8CC2)
+val IxhPopPinkLight = Color(0xFFFFBAE0)
+val IxhPopPinkBg = Color(0xFFFFDCF0)

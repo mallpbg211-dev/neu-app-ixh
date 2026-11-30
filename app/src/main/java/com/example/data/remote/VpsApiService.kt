@@ -2,8 +2,11 @@ package com.example.data.remote
 
 import com.example.BuildConfig
 import com.squareup.moshi.JsonClass
+import com.squareup.moshi.JsonDataException
+import com.squareup.moshi.JsonEncodingException
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Response
@@ -13,7 +16,12 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import java.io.EOFException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
 
 @JsonClass(generateAdapter = true)
 data class VpsHealthResponse(
@@ -86,25 +94,57 @@ object VpsNetworkClient {
             .build()
     }
 
-    fun create(baseUrl: String): VpsApiService {
+    fun validateAndNormalizeVpsUrl(baseUrl: String): Result<String> {
         val raw = baseUrl.trim()
-        val normalizedUrl = raw.let {
-            if (!it.startsWith("http://") && !it.startsWith("https://")) {
-                "https://$it"
-            } else {
-                it
-            }
-        }.let {
-            if (it.endsWith("/")) it else "$it/"
+        if (raw.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Endpoint URL VPS belum diisi."))
         }
+        if (raw.any { it.isWhitespace() }) {
+            return Result.failure(IllegalArgumentException("Endpoint URL VPS tidak boleh mengandung spasi."))
+        }
+        val withScheme = when {
+            raw.startsWith("http://", ignoreCase = true) -> "http://" + raw.substring(7)
+            raw.startsWith("https://", ignoreCase = true) -> "https://" + raw.substring(8)
+            raw.contains("://") -> {
+                return Result.failure(
+                    IllegalArgumentException("Skema URL VPS tidak didukung. Gunakan https:// atau http://localhost.")
+                )
+            }
+            else -> "https://$raw"
+        }
+        val withTrailingSlash = if (withScheme.endsWith("/")) withScheme else "$withScheme/"
+        val parsed = withTrailingSlash.toHttpUrlOrNull()
+            ?: return Result.failure(
+                IllegalArgumentException("Format URL VPS tidak valid. Contoh: https://api.ixh-spensari.my.id/v1")
+            )
 
-        if (normalizedUrl.startsWith("http://")) {
-            val host = normalizedUrl.removePrefix("http://").substringBefore("/").substringBefore(":").lowercase()
+        if (parsed.scheme == "http") {
+            val host = parsed.host.lowercase()
             val isLoopback = host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2"
-            require(isLoopback) {
-                "Demi keamanan token API, endpoint VPS jarak jauh wajib menggunakan HTTPS."
+            if (!isLoopback) {
+                return Result.failure(
+                    IllegalArgumentException("Demi keamanan token API, endpoint VPS jarak jauh wajib menggunakan HTTPS.")
+                )
             }
         }
+        return Result.success(parsed.toString())
+    }
+
+    fun mapNetworkErrorMessage(error: Throwable): String = when (error) {
+        is IllegalArgumentException -> error.message?.takeIf { it.isNotBlank() }
+            ?: "Konfigurasi endpoint VPS tidak valid."
+        is UnknownHostException -> "Alamat server VPS tidak ditemukan. Periksa koneksi internet atau URL endpoint."
+        is SocketTimeoutException -> "Koneksi ke server VPS habis waktu (timeout). Coba beberapa saat lagi."
+        is ConnectException -> "Server VPS menolak atau belum merespons koneksi."
+        is SSLException -> "Sertifikat SSL/HTTPS server VPS tidak valid atau tidak terpercaya."
+        is JsonDataException, is JsonEncodingException, is EOFException ->
+            "Respons dari server VPS bukan format JSON yang sesuai."
+        else -> error.message?.takeIf { it.isNotBlank() }?.take(120)
+            ?: "Gagal terhubung ke server VPS."
+    }
+
+    fun create(baseUrl: String): VpsApiService {
+        val normalizedUrl = validateAndNormalizeVpsUrl(baseUrl).getOrThrow()
 
         return Retrofit.Builder()
             .baseUrl(normalizedUrl)

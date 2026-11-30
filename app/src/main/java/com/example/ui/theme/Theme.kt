@@ -97,6 +97,8 @@ data class IxhDesignTokens(
     val style: VisualThemeStyle = VisualThemeStyle.NEUBRUTALISM,
     val darkMode: Boolean = false,
     val lowRamSolidMode: Boolean = true,
+    val glassEffectEnabled: Boolean = true,
+    val isLowRamHardware: Boolean = false,
     val spacing: IxhSpacingTokens = IxhSpacingTokens(),
     val radius: IxhRadiusTokens = IxhRadiusTokens(),
     val border: IxhBorderTokens = IxhBorderTokens(),
@@ -110,6 +112,15 @@ data class IxhDesignTokens(
     val shadowOffsetY: Dp = 4.dp
 ) {
     val isGlass: Boolean get() = style == VisualThemeStyle.LIQUID_GLASS
+    val canUseHeavyGlass: Boolean
+        get() = isGlass && glassEffectEnabled && !lowRamSolidMode && !isLowRamHardware
+
+    fun shouldUseKyantBackdrop(sdkInt: Int = android.os.Build.VERSION.SDK_INT): Boolean =
+        canUseHeavyGlass && sdkInt >= android.os.Build.VERSION_CODES.TIRAMISU
+
+    fun shouldUseCompatMagnifier(sdkInt: Int = android.os.Build.VERSION.SDK_INT): Boolean =
+        canUseHeavyGlass && sdkInt in android.os.Build.VERSION_CODES.O..android.os.Build.VERSION_CODES.S_V2
+
     val resolvedBackground: Color
         get() = if (darkMode) Color(0xFF161519) else IxhBackgroundCream
     val resolvedSurface: Color
@@ -133,11 +144,21 @@ data class IxhDesignTokens(
             else -> IxhCharcoal
         }
     val resolvedShadowColor: Color
-        get() = if (darkMode) Color(0xFF0A090C) else IxhCharcoal
+        get() = if (darkMode) Color(0xFFA68216) else IxhCharcoal
     val resolvedYellowSoft: Color
         get() = if (darkMode) Color(0xFF3A3114) else IxhLightYellow
+    val resolvedPopMintBg: Color
+        get() = if (darkMode) Color(0xFF133D29) else IxhPopMintBg
+    val resolvedPopSkyBg: Color
+        get() = if (darkMode) Color(0xFF14314E) else IxhPopSkyBg
+    val resolvedPopCoralBg: Color
+        get() = if (darkMode) Color(0xFF472115) else IxhPopCoralBg
+    val resolvedPopLavenderBg: Color
+        get() = if (darkMode) Color(0xFF2D1F4B) else IxhPopLavenderBg
+    val resolvedPopPinkBg: Color
+        get() = if (darkMode) Color(0xFF461B33) else IxhPopPinkBg
     val resolvedSuccessBg: Color
-        get() = if (darkMode) Color(0xFF173626) else IxhSuccessBg
+        get() = if (darkMode) Color(0xFF133D29) else IxhPopMintBg
     val resolvedSuccessText: Color
         get() = if (darkMode) Color(0xFF7DE2AD) else IxhSuccessText
     val resolvedWarningBg: Color
@@ -149,7 +170,7 @@ data class IxhDesignTokens(
     val resolvedErrorText: Color
         get() = if (darkMode) Color(0xFFFF8E94) else IxhErrorText
     val resolvedInfoBg: Color
-        get() = if (darkMode) Color(0xFF172F49) else IxhInfoBg
+        get() = if (darkMode) Color(0xFF14314E) else IxhPopSkyBg
     val resolvedInfoText: Color
         get() = if (darkMode) Color(0xFF8BC4FF) else IxhInfoText
 }
@@ -225,14 +246,18 @@ fun MyApplicationTheme(
     visualStyle: VisualThemeStyle = VisualThemeStyle.NEUBRUTALISM,
     darkTheme: Boolean = false,
     lowRamSolidMode: Boolean = true,
+    glassEffectEnabled: Boolean = true,
+    isLowRamHardware: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val tokens = remember(visualStyle, darkTheme, lowRamSolidMode) {
+    val tokens = remember(visualStyle, darkTheme, lowRamSolidMode, glassEffectEnabled, isLowRamHardware) {
         IxhDesignTokens(
             style = visualStyle,
             darkMode = darkTheme,
             lowRamSolidMode = lowRamSolidMode,
+            glassEffectEnabled = glassEffectEnabled,
+            isLowRamHardware = isLowRamHardware,
             cardCornerRadius = if (visualStyle == VisualThemeStyle.LIQUID_GLASS) 18.dp else 16.dp,
             buttonCornerRadius = if (visualStyle == VisualThemeStyle.LIQUID_GLASS) 16.dp else 12.dp
         )

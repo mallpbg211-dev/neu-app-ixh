@@ -108,6 +108,13 @@ import com.example.ui.theme.IxhGreen
 import com.example.ui.theme.IxhGreenBg
 import com.example.ui.theme.IxhGreenText
 import com.example.ui.theme.IxhInk
+import com.example.ui.theme.IxhPopCoral
+import com.example.ui.theme.IxhPopCoralBg
+import com.example.ui.theme.IxhPopLavender
+import com.example.ui.theme.IxhPopLavenderBg
+import com.example.ui.theme.IxhPopMintBg
+import com.example.ui.theme.IxhPopSky
+import com.example.ui.theme.IxhPopSkyBg
 import com.example.ui.theme.IxhRed
 import com.example.ui.theme.IxhRedBg
 import com.example.ui.theme.IxhSurfaceMuted
@@ -193,19 +200,19 @@ fun ScheduleMainTabScreen(
             days.forEach { (code, _) ->
                 val isSelected = code == selectedDayCode
                 val lessonCountForDay = schedules.count { it.dayCode == code && !it.isBreak }
-                val dayShape = RoundedCornerShape(topStart = 16.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 16.dp)
+                val dayShape = RoundedCornerShape(topStart = 13.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 13.dp)
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .then(
-                            if (isSelected) Modifier.neubrutalShadow(enabled = !design.isGlass, cornerRadius = 14.dp, offsetX = 2.dp, offsetY = 3.dp, shadowColor = design.resolvedShadowColor)
+                            if (isSelected) Modifier.neubrutalShadow(enabled = !design.isGlass, cornerRadius = 12.dp, offsetX = 2.4.dp, offsetY = 3.2.dp, shadowColor = design.resolvedShadowColor)
                             else Modifier
                         )
                         .clip(dayShape)
-                        .background(if (isSelected) IxhYellow else design.resolvedSurface)
+                        .background(if (isSelected) IxhPopSky else design.resolvedSurface)
                         .border(
-                            width = if (isSelected) 2.3.dp else 1.8.dp,
+                            width = if (isSelected) 2.4.dp else 1.8.dp,
                             color = design.resolvedOutline,
                             shape = dayShape
                         )
@@ -245,8 +252,9 @@ fun ScheduleMainTabScreen(
 
         // Night Reminder Banner Card
         IxhCard(
-            backgroundColor = IxhYellowLight,
+            backgroundColor = IxhPopLavenderBg,
             borderColor = IxhInk,
+            leftStripeColor = IxhPopLavender,
             hasHardShadow = true,
             onClick = { onNavigate(AppScreenRoute.SCHEDULE_NIGHT_REMINDER) }
         ) {
@@ -258,7 +266,7 @@ fun ScheduleMainTabScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     IxhCircleIcon(
                         icon = Icons.Outlined.NotificationsActive,
-                        bgColor = IxhYellow,
+                        bgColor = IxhPopLavender,
                         hasBorder = true,
                         size = 34.dp
                     )
@@ -1015,21 +1023,29 @@ fun TasksMainTabScreen(
                 subtitle = "Progres penyelesaian $progressPct% • $urgentTasks mendesak",
                 iconType = IxhSystemIconType.TUGAS,
                 trailingContent = {
+                    val taskBannerDesign = LocalIxhDesign.current
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .neubrutalShadow(cornerRadius = 12.dp, offsetX = 1.6.dp, offsetY = 2.2.dp)
+                            .heightIn(min = 48.dp)
+                            .neubrutalShadow(
+                                enabled = !taskBannerDesign.isGlass,
+                                cornerRadius = 12.dp,
+                                offsetX = 2.dp,
+                                offsetY = 2.6.dp,
+                                shadowColor = taskBannerDesign.resolvedShadowColor
+                            )
                             .clip(RoundedCornerShape(12.dp))
-                            .background(IxhWhite)
-                            .border(2.dp, IxhInk, RoundedCornerShape(12.dp))
+                            .background(taskBannerDesign.resolvedSurface)
+                            .border(2.2.dp, taskBannerDesign.resolvedOutline, RoundedCornerShape(12.dp))
                             .clickable { showColorInfoSheet = true }
-                            .padding(horizontal = 9.dp, vertical = 6.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                             .testTag("task_color_info_button")
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Info,
                             contentDescription = "Arti Warna Tugas",
-                            tint = IxhInk,
+                            tint = taskBannerDesign.resolvedInk,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -1037,13 +1053,14 @@ fun TasksMainTabScreen(
                             text = "Arti Warna",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = taskBannerDesign.resolvedInk
                         )
                     }
                 }
             )
 
             // Summary KPI Row + Completion Bar
+            val taskKpiDesign = LocalIxhDesign.current
             IxhCard(
                 backgroundColor = IxhWhite,
                 hasHardShadow = true,
@@ -1053,9 +1070,9 @@ fun TasksMainTabScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    TaskKpiMiniCard("Total", totalTasks.toString(), IxhYellowLight, Modifier.weight(1f))
-                    TaskKpiMiniCard("Selesai", completedTasks.toString(), IxhGreenBg, Modifier.weight(1f))
-                    TaskKpiMiniCard("Mendatang", upcomingTasks.toString(), IxhAmberBg, Modifier.weight(1f))
+                    TaskKpiMiniCard("Total", totalTasks.toString(), taskKpiDesign.resolvedPopSkyBg, Modifier.weight(1f))
+                    TaskKpiMiniCard("Selesai", completedTasks.toString(), taskKpiDesign.resolvedPopMintBg, Modifier.weight(1f))
+                    TaskKpiMiniCard("Mendatang", upcomingTasks.toString(), taskKpiDesign.resolvedPopCoralBg, Modifier.weight(1f))
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
@@ -1089,7 +1106,8 @@ fun TasksMainTabScreen(
             IxhSegmentedTabs(
                 tabs = listOf("Semua ($totalTasks)", "Belum ($upcomingTasks)", "Selesai ($completedTasks)"),
                 selectedIndex = filterTab,
-                onTabSelected = { filterTab = it }
+                onTabSelected = { filterTab = it },
+                activeColor = IxhPopCoral
             )
 
             if (filtered.isEmpty()) {
@@ -1236,13 +1254,20 @@ fun TasksMainTabScreen(
 
 @Composable
 private fun TaskKpiMiniCard(label: String, value: String, bg: Color, modifier: Modifier = Modifier) {
-    val kpiShape = RoundedCornerShape(topStart = 15.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 15.dp)
+    val design = LocalIxhDesign.current
+    val kpiShape = RoundedCornerShape(topStart = 13.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 13.dp)
     Column(
         modifier = modifier
-            .neubrutalShadow(cornerRadius = 13.dp, offsetX = 1.8.dp, offsetY = 2.4.dp)
+            .neubrutalShadow(
+                enabled = !design.isGlass,
+                cornerRadius = 12.dp,
+                offsetX = 2.dp,
+                offsetY = 2.8.dp,
+                shadowColor = design.resolvedShadowColor
+            )
             .clip(kpiShape)
             .background(bg)
-            .border(2.dp, IxhInk, kpiShape)
+            .border(2.2.dp, design.resolvedOutline, kpiShape)
             .padding(vertical = 8.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -1250,13 +1275,13 @@ private fun TaskKpiMiniCard(label: String, value: String, bg: Color, modifier: M
             text = value,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.ExtraBold,
-            color = IxhInk
+            color = design.resolvedInk
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = IxhInk
+            color = design.resolvedInk
         )
     }
 }

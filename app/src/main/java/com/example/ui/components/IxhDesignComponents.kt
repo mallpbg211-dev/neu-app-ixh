@@ -19,6 +19,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -89,10 +91,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -128,6 +134,21 @@ import com.example.ui.theme.IxhGreen
 import com.example.ui.theme.IxhGreenBg
 import com.example.ui.theme.IxhGreenText
 import com.example.ui.theme.IxhInk
+import com.example.ui.theme.IxhPopCoral
+import com.example.ui.theme.IxhPopCoralBg
+import com.example.ui.theme.IxhPopCoralLight
+import com.example.ui.theme.IxhPopLavender
+import com.example.ui.theme.IxhPopLavenderBg
+import com.example.ui.theme.IxhPopLavenderLight
+import com.example.ui.theme.IxhPopMint
+import com.example.ui.theme.IxhPopMintBg
+import com.example.ui.theme.IxhPopMintLight
+import com.example.ui.theme.IxhPopPink
+import com.example.ui.theme.IxhPopPinkBg
+import com.example.ui.theme.IxhPopPinkLight
+import com.example.ui.theme.IxhPopSky
+import com.example.ui.theme.IxhPopSkyBg
+import com.example.ui.theme.IxhPopSkyLight
 import com.example.ui.theme.IxhRed
 import com.example.ui.theme.IxhRedBg
 import com.example.ui.theme.IxhSurfaceMuted
@@ -138,13 +159,10 @@ import com.example.ui.theme.IxhWaHeader
 import com.example.ui.theme.IxhWhite
 import com.example.ui.theme.IxhYellow
 import com.example.ui.theme.IxhYellowLight
+import com.example.ui.theme.IxhAdaptiveGlassLayer
 import com.example.ui.theme.LocalIxhDesign
 import com.example.ui.theme.LocalLayerBackdrop
 import com.example.ui.theme.VisualThemeStyle
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -215,13 +233,14 @@ fun Modifier.neubrutalShadow(
 @Composable
 fun Modifier.ixhOrganicScreenBackdrop(
     topWaveColor: Color = IxhYellowLight,
-    bottomWaveColor: Color = IxhYellow
+    bottomWaveColor: Color = IxhPopSkyBg
 ): Modifier {
     val design = LocalIxhDesign.current
     val bgCol = design.resolvedBackground
     val resolvedTopWave = if (design.darkMode) Color(0xFF3A3114) else topWaveColor
-    val resolvedBottomWave = if (design.darkMode) IxhYellow.copy(alpha = 0.22f) else bottomWaveColor
-    val contourCol = design.resolvedInk.copy(alpha = if (design.darkMode) 0.14f else 0.09f)
+    val resolvedBottomWave = if (design.darkMode) IxhPopSky.copy(alpha = 0.16f) else bottomWaveColor
+    val resolvedMidAccent = if (design.darkMode) IxhPopMint.copy(alpha = 0.14f) else IxhPopMintBg.copy(alpha = 0.72f)
+    val contourCol = design.resolvedInk.copy(alpha = if (design.darkMode) 0.16f else 0.11f)
 
     return this
         .background(bgCol)
@@ -229,7 +248,21 @@ fun Modifier.ixhOrganicScreenBackdrop(
             val w = size.width
             val h = size.height
 
-            // Upper right flowing organic lobe
+            // Subtle neubrutalist grid dots in upper background
+            val dotCol = design.resolvedInk.copy(alpha = if (design.darkMode) 0.08f else 0.055f)
+            val gridStep = 24.dp.toPx()
+            val dotR = 1.3.dp.toPx()
+            var gx = gridStep
+            while (gx < w) {
+                var gy = gridStep
+                while (gy < h * 0.28f) {
+                    drawCircle(color = dotCol, radius = dotR, center = Offset(gx, gy))
+                    gy += gridStep
+                }
+                gx += gridStep
+            }
+
+            // Upper right flowing organic yellow-cream lobe
             val topLobe = Path().apply {
                 moveTo(w * 0.28f, 0f)
                 cubicTo(
@@ -240,7 +273,7 @@ fun Modifier.ixhOrganicScreenBackdrop(
                 lineTo(w, 0f)
                 close()
             }
-            drawPath(topLobe, color = resolvedTopWave.copy(alpha = 0.65f))
+            drawPath(topLobe, color = resolvedTopWave.copy(alpha = 0.72f))
 
             val topContour = Path().apply {
                 moveTo(w * 0.28f, 0f)
@@ -256,7 +289,7 @@ fun Modifier.ixhOrganicScreenBackdrop(
                 style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
             )
 
-            // Mid-left soft organic pocket
+            // Mid-left colorful mint accent pocket
             val midPocket = Path().apply {
                 moveTo(0f, h * 0.34f)
                 cubicTo(
@@ -266,9 +299,9 @@ fun Modifier.ixhOrganicScreenBackdrop(
                 )
                 close()
             }
-            drawPath(midPocket, color = resolvedBottomWave.copy(alpha = 0.13f))
+            drawPath(midPocket, color = resolvedMidAccent)
 
-            // Lower flowing organic S-curve
+            // Lower flowing sky-blue organic S-curve
             val bottomLobe = Path().apply {
                 moveTo(0f, h * 0.87f)
                 cubicTo(
@@ -280,7 +313,7 @@ fun Modifier.ixhOrganicScreenBackdrop(
                 lineTo(0f, h)
                 close()
             }
-            drawPath(bottomLobe, color = resolvedTopWave.copy(alpha = 0.55f))
+            drawPath(bottomLobe, color = resolvedBottomWave.copy(alpha = if (design.darkMode) 0.55f else 0.72f))
 
             val bottomContour = Path().apply {
                 moveTo(0f, h * 0.87f)
@@ -733,7 +766,9 @@ fun IxhBlobMascot(
 }
 
 /**
- * Sculpted Asymmetric Neubrutalist Card with Organic Curve Pocket & Bold Charcoal Outline.
+ * Permukaan kaca ringan (Simple Glass Fallback) untuk kartu, tombol, dan badge biasa.
+ * Efek kaca berat (shader refraksi Kyant0 API 33+ / compatibility magnifier GraphicsLayer API 26–32)
+ * dibatasi maksimal 1–2 elemen utama (mis. LiquidBottomTabs & pratinjau lensa) agar scrolling tetap halus.
  */
 @Composable
 fun Modifier.ixhLiquidGlassBackdropSurface(
@@ -744,23 +779,32 @@ fun Modifier.ixhLiquidGlassBackdropSurface(
     refractionAmountDp: Dp = 24.dp
 ): Modifier {
     val design = LocalIxhDesign.current
-    val backdrop = LocalLayerBackdrop.current
-    return if (design.isGlass && !design.lowRamSolidMode && backdrop != null) {
-        this.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                vibrancy()
-                blur(blurDp.toPx())
-                lens(refractionHeightDp.toPx(), refractionAmountDp.toPx())
-            },
-            onDrawSurface = {
-                drawRect(surfaceColor)
+    val resolvedGlassSurface = if (design.isGlass) {
+        if (!design.glassEffectEnabled || design.lowRamSolidMode || design.isLowRamHardware) {
+            surfaceColor.copy(alpha = 0.94f)
+        } else {
+            surfaceColor.copy(alpha = if (design.darkMode) 0.86f else 0.84f)
+        }
+    } else {
+        surfaceColor
+    }
+    return this
+        .clip(shape)
+        .background(resolvedGlassSurface, shape)
+        .then(
+            if (design.isGlass) {
+                Modifier.drawBehind {
+                    drawLine(
+                        color = Color.White.copy(alpha = if (design.darkMode) 0.16f else 0.55f),
+                        start = Offset(0f, 1.dp.toPx()),
+                        end = Offset(size.width, 1.dp.toPx()),
+                        strokeWidth = 1.2.dp.toPx()
+                    )
+                }
+            } else {
+                Modifier
             }
         )
-    } else {
-        this.clip(shape).background(surfaceColor, shape)
-    }
 }
 
 fun ixhTodayFullDateLabel(date: Date = Date()): String {
@@ -863,15 +907,20 @@ fun IxhCard(
     val shape = if (isGlass) {
         RoundedCornerShape(design.cardCornerRadius)
     } else if (hasHardShadow) {
-        RoundedCornerShape(topStart = 24.dp, topEnd = 14.dp, bottomStart = 14.dp, bottomEnd = 26.dp)
+        RoundedCornerShape(topStart = 18.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 20.dp)
     } else {
-        RoundedCornerShape(topStart = 19.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 22.dp)
+        RoundedCornerShape(topStart = 16.dp, topEnd = 11.dp, bottomStart = 11.dp, bottomEnd = 18.dp)
     }
     val resolvedBg = when {
         backgroundColor == IxhWhite -> design.resolvedSurface
         backgroundColor == IxhCream -> design.resolvedBackground
         backgroundColor == IxhSurfaceMuted -> design.resolvedSurfaceMuted
         backgroundColor == IxhYellowLight && isDark -> design.resolvedYellowSoft
+        backgroundColor == IxhPopMintBg && isDark -> design.resolvedPopMintBg
+        backgroundColor == IxhPopSkyBg && isDark -> design.resolvedPopSkyBg
+        backgroundColor == IxhPopCoralBg && isDark -> design.resolvedPopCoralBg
+        backgroundColor == IxhPopLavenderBg && isDark -> design.resolvedPopLavenderBg
+        backgroundColor == IxhPopPinkBg && isDark -> design.resolvedPopPinkBg
         backgroundColor == IxhGreenBg && isDark -> design.resolvedSuccessBg
         backgroundColor == IxhRedBg && isDark -> design.resolvedErrorBg
         backgroundColor == IxhBlueBg && isDark -> design.resolvedInfoBg
@@ -886,17 +935,17 @@ fun IxhCard(
     }
     val borderWidth = when {
         isGlass -> 1.3.dp
-        hasHardShadow -> 2.6.dp
-        else -> 2.2.dp
+        hasHardShadow -> 2.8.dp
+        else -> 2.3.dp
     }
-    val shadowOffset = if (hasHardShadow) 4.6.dp else 3.dp
-    val shadowOffsetX = if (hasHardShadow) 3.4.dp else 2.2.dp
+    val shadowOffset = if (hasHardShadow) 5.2.dp else 3.6.dp
+    val shadowOffsetX = if (hasHardShadow) 4.dp else 2.6.dp
     val shadowCol = if (borderColor == null || borderColor == IxhInk) design.resolvedShadowColor else resolvedBorderColor
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressOffset by animateDpAsState(
-        targetValue = if (onClick != null && isPressed && !isGlass) 2.dp else 0.dp,
+        targetValue = if (onClick != null && isPressed && !isGlass) 2.5.dp else 0.dp,
         animationSpec = tween(80),
         label = "card_press_offset"
     )
@@ -911,10 +960,9 @@ fun IxhCard(
         Modifier
     }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .then(modifier)
             .offset(x = pressOffset * 0.7f, y = pressOffset)
             .neubrutalShadow(
@@ -934,69 +982,95 @@ fun IxhCard(
             .drawBehind {
                 val w = size.width
                 val h = size.height
-                if (backgroundColor == IxhYellow || backgroundColor == IxhYellowLight) {
-                    val wave = Path().apply {
-                        moveTo(w * 0.56f, h)
-                        cubicTo(
-                            w * 0.68f, h * 0.72f,
-                            w * 0.85f, h * 0.60f,
-                            w, h * 0.42f
-                        )
-                        lineTo(w, h)
-                        close()
-                    }
-                    drawPath(
-                        path = wave,
-                        color = if (backgroundColor == IxhYellow) {
-                            Color(0xFFFFE066).copy(alpha = 0.72f)
-                        } else {
-                            IxhYellow.copy(alpha = if (isDark) 0.14f else 0.30f)
+                val outlinePath = Path().apply {
+                    addOutline(shape.createOutline(size, layoutDirection, this@drawBehind))
+                }
+                clipPath(outlinePath) {
+                    if (backgroundColor == IxhYellow || backgroundColor == IxhYellowLight) {
+                        val wave = Path().apply {
+                            moveTo(w * 0.56f, h)
+                            cubicTo(
+                                w * 0.68f, h * 0.72f,
+                                w * 0.85f, h * 0.60f,
+                                w, h * 0.42f
+                            )
+                            lineTo(w, h)
+                            close()
                         }
-                    )
-                    val contour = Path().apply {
-                        moveTo(w * 0.56f, h)
-                        cubicTo(w * 0.68f, h * 0.72f, w * 0.85f, h * 0.60f, w, h * 0.42f)
+                        drawPath(
+                            path = wave,
+                            color = if (backgroundColor == IxhYellow) {
+                                Color(0xFFFFE066).copy(alpha = 0.72f)
+                            } else {
+                                IxhYellow.copy(alpha = if (isDark) 0.14f else 0.30f)
+                            }
+                        )
+                        val contour = Path().apply {
+                            moveTo(w * 0.56f, h)
+                            cubicTo(w * 0.68f, h * 0.72f, w * 0.85f, h * 0.60f, w, h * 0.42f)
+                        }
+                        drawPath(
+                            path = contour,
+                            color = design.resolvedInk.copy(alpha = 0.14f),
+                            style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    } else if (backgroundColor == IxhWhite) {
+                        val cornerWave = Path().apply {
+                            moveTo(w * 0.74f, h)
+                            cubicTo(w * 0.84f, h * 0.80f, w * 0.92f, h * 0.72f, w, h * 0.58f)
+                            lineTo(w, h)
+                            close()
+                        }
+                        drawPath(
+                            cornerWave,
+                            color = if (isDark) IxhYellow.copy(alpha = 0.08f) else IxhYellowLight.copy(alpha = 0.44f)
+                        )
+                    } else if (
+                        backgroundColor == IxhPopMintBg ||
+                        backgroundColor == IxhPopSkyBg ||
+                        backgroundColor == IxhPopCoralBg ||
+                        backgroundColor == IxhPopLavenderBg ||
+                        backgroundColor == IxhPopPinkBg
+                    ) {
+                        val popWaveCol = when (backgroundColor) {
+                            IxhPopMintBg -> IxhPopMint
+                            IxhPopSkyBg -> IxhPopSky
+                            IxhPopCoralBg -> IxhPopCoral
+                            IxhPopLavenderBg -> IxhPopLavender
+                            else -> IxhPopPink
+                        }
+                        val cornerWave = Path().apply {
+                            moveTo(w * 0.68f, h)
+                            cubicTo(w * 0.80f, h * 0.74f, w * 0.90f, h * 0.66f, w, h * 0.48f)
+                            lineTo(w, h)
+                            close()
+                        }
+                        drawPath(cornerWave, color = popWaveCol.copy(alpha = if (isDark) 0.18f else 0.34f))
                     }
-                    drawPath(
-                        path = contour,
-                        color = design.resolvedInk.copy(alpha = 0.14f),
-                        style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                } else if (backgroundColor == IxhWhite) {
-                    val cornerWave = Path().apply {
-                        moveTo(w * 0.74f, h)
-                        cubicTo(w * 0.84f, h * 0.80f, w * 0.92f, h * 0.72f, w, h * 0.58f)
-                        lineTo(w, h)
-                        close()
+
+                    if (leftStripeColor != null) {
+                        val stripeW = 9.dp.toPx()
+                        drawRect(
+                            color = leftStripeColor,
+                            topLeft = Offset.Zero,
+                            size = Size(stripeW, h)
+                        )
+                        drawLine(
+                            color = resolvedBorderColor,
+                            start = Offset(stripeW, 0f),
+                            end = Offset(stripeW, h),
+                            strokeWidth = 2.dp.toPx()
+                        )
                     }
-                    drawPath(
-                        cornerWave,
-                        color = if (isDark) IxhYellow.copy(alpha = 0.08f) else IxhYellowLight.copy(alpha = 0.38f)
-                    )
                 }
             }
             .border(borderWidth, resolvedBorderColor, shape)
             .then(clickMod)
     ) {
-        if (leftStripeColor != null) {
-            Box(
-                modifier = Modifier
-                    .width(9.dp)
-                    .fillMaxHeight()
-                    .background(leftStripeColor)
-                    .drawBehind {
-                        drawLine(
-                            color = resolvedBorderColor,
-                            start = Offset(size.width, 0f),
-                            end = Offset(size.width, size.height),
-                            strokeWidth = 2.dp.toPx()
-                        )
-                    }
-            )
-        }
         Column(
             modifier = Modifier
-                .weight(1f)
+                .fillMaxWidth()
+                .padding(start = if (leftStripeColor != null) 9.dp else 0.dp)
                 .padding(contentPadding),
             content = content
         )
@@ -1010,6 +1084,7 @@ fun IxhPrimaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    containerColor: Color = IxhYellow,
     testTag: String? = null
 ) {
     val design = LocalIxhDesign.current
@@ -1017,18 +1092,18 @@ fun IxhPrimaryButton(
     val shape = if (isGlass) {
         RoundedCornerShape(design.buttonCornerRadius)
     } else {
-        RoundedCornerShape(topStart = 20.dp, topEnd = 13.dp, bottomStart = 13.dp, bottomEnd = 22.dp)
+        RoundedCornerShape(topStart = 16.dp, topEnd = 11.dp, bottomStart = 11.dp, bottomEnd = 18.dp)
     }
     val bgColor = when {
         !enabled -> design.resolvedSurfaceMuted
-        isGlass && !design.lowRamSolidMode -> IxhYellow.copy(alpha = if (design.darkMode) 0.76f else 0.82f)
-        else -> IxhYellow
+        isGlass && !design.lowRamSolidMode -> containerColor.copy(alpha = if (design.darkMode) 0.76f else 0.82f)
+        else -> containerColor
     }
     val textColor = if (enabled) IxhInk else design.resolvedTextSecondary
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressOffset by animateDpAsState(
-        targetValue = if (enabled && isPressed && !isGlass) 2.2.dp else 0.dp,
+        targetValue = if (enabled && isPressed && !isGlass) 2.8.dp else 0.dp,
         animationSpec = tween(75),
         label = "primary_btn_press"
     )
@@ -1041,9 +1116,9 @@ fun IxhPrimaryButton(
             .offset(x = pressOffset * 0.7f, y = pressOffset)
             .neubrutalShadow(
                 enabled = !isGlass && enabled,
-                cornerRadius = 18.dp,
-                offsetY = (4.2.dp - pressOffset).coerceAtLeast(1.dp),
-                offsetX = (3.2.dp - pressOffset * 0.7f).coerceAtLeast(1.dp),
+                cornerRadius = 15.dp,
+                offsetY = (4.8.dp - pressOffset).coerceAtLeast(1.dp),
+                offsetX = (3.6.dp - pressOffset * 0.7f).coerceAtLeast(1.dp),
                 shadowColor = design.resolvedShadowColor
             )
             .ixhLiquidGlassBackdropSurface(
@@ -1217,26 +1292,38 @@ fun IxhStatusChip(
     val design = LocalIxhDesign.current
     val isGlass = design.isGlass
     val (bg, fg, borderCol) = when (tone) {
-        ChipTone.GREEN -> Triple(design.resolvedSuccessBg, design.resolvedSuccessText, design.resolvedOutline)
+        ChipTone.GREEN -> if (design.darkMode) {
+            Triple(design.resolvedSuccessBg, design.resolvedSuccessText, design.resolvedOutline)
+        } else {
+            Triple(IxhPopMintBg, IxhInk, design.resolvedOutline)
+        }
         ChipTone.YELLOW -> Triple(IxhYellow, IxhInk, design.resolvedOutline)
-        ChipTone.BLUE -> Triple(design.resolvedInfoBg, design.resolvedInfoText, design.resolvedOutline)
-        ChipTone.RED -> Triple(design.resolvedErrorBg, design.resolvedErrorText, design.resolvedOutline)
+        ChipTone.BLUE -> if (design.darkMode) {
+            Triple(design.resolvedInfoBg, design.resolvedInfoText, design.resolvedOutline)
+        } else {
+            Triple(IxhPopSkyBg, IxhInk, design.resolvedOutline)
+        }
+        ChipTone.RED -> if (design.darkMode) {
+            Triple(design.resolvedErrorBg, design.resolvedErrorText, design.resolvedOutline)
+        } else {
+            Triple(IxhPopCoralBg, IxhInk, design.resolvedOutline)
+        }
         ChipTone.NEUTRAL -> Triple(design.resolvedSurfaceMuted, design.resolvedInk, design.resolvedOutline)
         ChipTone.OUTLINE_YELLOW -> Triple(IxhYellow, IxhInk, design.resolvedOutline)
     }
-    val shape = RoundedCornerShape(topStart = 12.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 14.dp)
+    val shape = RoundedCornerShape(topStart = 11.dp, topEnd = 7.dp, bottomStart = 7.dp, bottomEnd = 12.dp)
     Box(
         modifier = modifier
             .neubrutalShadow(
                 enabled = !isGlass,
                 cornerRadius = 10.dp,
-                offsetY = 1.8.dp,
-                offsetX = 1.4.dp,
+                offsetY = 2.4.dp,
+                offsetX = 1.8.dp,
                 shadowColor = design.resolvedShadowColor
             )
             .clip(shape)
             .background(bg, shape)
-            .border(if (isGlass) 1.2.dp else 1.8.dp, borderCol, shape)
+            .border(if (isGlass) 1.2.dp else 2.dp, borderCol, shape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -1476,38 +1563,50 @@ fun IxhSegmentedTabs(
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
     badgeMap: Map<Int, Int> = emptyMap(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    activeColor: Color = IxhYellow
 ) {
     val design = LocalIxhDesign.current
     val isGlass = design.isGlass
-    val dockShape = RoundedCornerShape(topStart = 18.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 20.dp)
+    val dockShape = RoundedCornerShape(topStart = 16.dp, topEnd = 11.dp, bottomStart = 11.dp, bottomEnd = 18.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .neubrutalShadow(
                 enabled = !isGlass,
-                cornerRadius = 16.dp,
-                offsetY = 3.dp,
-                offsetX = 2.2.dp,
+                cornerRadius = 15.dp,
+                offsetY = 3.6.dp,
+                offsetX = 2.8.dp,
                 shadowColor = design.resolvedShadowColor
             )
             .clip(dockShape)
             .background(design.resolvedSurface, dockShape)
-            .border(if (isGlass) 1.3.dp else 2.2.dp, design.resolvedOutline, dockShape)
-            .padding(4.dp),
+            .border(if (isGlass) 1.3.dp else 2.4.dp, design.resolvedOutline, dockShape)
+            .padding(5.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         tabs.forEachIndexed { idx, label ->
             val isSelected = idx == selectedIndex
-            val itemShape = RoundedCornerShape(topStart = 13.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 14.dp)
+            val itemShape = RoundedCornerShape(topStart = 12.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 13.dp)
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
-                    .clip(itemShape)
-                    .background(if (isSelected) IxhYellow else Color.Transparent)
                     .then(
-                        if (isSelected) Modifier.border(if (isGlass) 1.2.dp else 2.dp, IxhInk, itemShape)
+                        if (isSelected && !isGlass) {
+                            Modifier.neubrutalShadow(
+                                enabled = true,
+                                cornerRadius = 10.dp,
+                                offsetY = 2.dp,
+                                offsetX = 1.6.dp,
+                                shadowColor = design.resolvedShadowColor
+                            )
+                        } else Modifier
+                    )
+                    .clip(itemShape)
+                    .background(if (isSelected) activeColor else Color.Transparent)
+                    .then(
+                        if (isSelected) Modifier.border(if (isGlass) 1.2.dp else 2.2.dp, IxhInk, itemShape)
                         else Modifier
                     )
                     .clickable(role = Role.Tab) { onTabSelected(idx) }
@@ -1879,7 +1978,13 @@ fun IxhTopBrandHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            val rolePillShape = RoundedCornerShape(topStart = 14.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 15.dp)
+            val rolePillBg = when (roleLabel.uppercase()) {
+                "ADMIN" -> IxhPopCoral
+                "PENGURUS" -> IxhPopMint
+                "SISWA" -> IxhPopSky
+                else -> IxhYellow
+            }
+            val rolePillShape = RoundedCornerShape(topStart = 12.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 13.dp)
             Box(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -1891,14 +1996,14 @@ fun IxhTopBrandHeader(
                     modifier = Modifier
                         .neubrutalShadow(
                             enabled = !isGlass,
-                            cornerRadius = 12.dp,
-                            offsetY = 2.5.dp,
-                            offsetX = 1.8.dp,
+                            cornerRadius = 11.dp,
+                            offsetY = 2.8.dp,
+                            offsetX = 2.dp,
                             shadowColor = design.resolvedShadowColor
                         )
                         .clip(rolePillShape)
-                        .background(IxhYellow, rolePillShape)
-                        .border(if (isGlass) 1.2.dp else 2.dp, design.resolvedOutline, rolePillShape)
+                        .background(rolePillBg, rolePillShape)
+                        .border(if (isGlass) 1.2.dp else 2.2.dp, design.resolvedOutline, rolePillShape)
                         .padding(horizontal = 9.dp, vertical = 5.dp)
                 ) {
                     Text(
@@ -1920,20 +2025,20 @@ fun IxhTopBrandHeader(
                         .testTag("header_search_button"),
                     contentAlignment = Alignment.Center
                 ) {
-                    val btnShape = RoundedCornerShape(topStart = 14.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 16.dp)
+                    val btnShape = RoundedCornerShape(topStart = 12.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 14.dp)
                     Box(
                         modifier = Modifier
                             .size(36.dp)
                             .neubrutalShadow(
                                 enabled = !isGlass,
-                                cornerRadius = 12.dp,
-                                offsetY = 2.5.dp,
-                                offsetX = 1.8.dp,
+                                cornerRadius = 11.dp,
+                                offsetY = 2.8.dp,
+                                offsetX = 2.dp,
                                 shadowColor = design.resolvedShadowColor
                             )
                             .clip(btnShape)
-                            .background(design.resolvedSurface, btnShape)
-                            .border(if (isGlass) 1.2.dp else 2.dp, design.resolvedOutline, btnShape),
+                            .background(design.resolvedPopSkyBg, btnShape)
+                            .border(if (isGlass) 1.2.dp else 2.2.dp, design.resolvedOutline, btnShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -1954,20 +2059,20 @@ fun IxhTopBrandHeader(
                     .testTag("header_notifications_button"),
                 contentAlignment = Alignment.Center
             ) {
-                val notifShape = RoundedCornerShape(topStart = 14.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 16.dp)
+                val notifShape = RoundedCornerShape(topStart = 12.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 14.dp)
                 Box(
                     modifier = Modifier
                         .size(36.dp)
                         .neubrutalShadow(
                             enabled = !isGlass,
-                            cornerRadius = 12.dp,
-                            offsetY = 2.5.dp,
-                            offsetX = 1.8.dp,
+                            cornerRadius = 11.dp,
+                            offsetY = 2.8.dp,
+                            offsetX = 2.dp,
                             shadowColor = design.resolvedShadowColor
                         )
                         .clip(notifShape)
-                        .background(design.resolvedSurface, notifShape)
-                        .border(if (isGlass) 1.2.dp else 2.dp, design.resolvedOutline, notifShape),
+                        .background(design.resolvedPopLavenderBg, notifShape)
+                        .border(if (isGlass) 1.2.dp else 2.2.dp, design.resolvedOutline, notifShape),
                     contentAlignment = Alignment.Center
                 ) {
                     IxhDualToneSystemIcon(
@@ -2004,20 +2109,20 @@ fun IxhTopBrandHeader(
                     .testTag("header_profile_button"),
                 contentAlignment = Alignment.Center
             ) {
-                val profShape = RoundedCornerShape(topStart = 14.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 16.dp)
+                val profShape = RoundedCornerShape(topStart = 12.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 14.dp)
                 Box(
                     modifier = Modifier
                         .size(36.dp)
                         .neubrutalShadow(
                             enabled = !isGlass,
-                            cornerRadius = 12.dp,
-                            offsetY = 2.5.dp,
-                            offsetX = 1.8.dp,
+                            cornerRadius = 11.dp,
+                            offsetY = 2.8.dp,
+                            offsetX = 2.dp,
                             shadowColor = design.resolvedShadowColor
                         )
                         .clip(profShape)
-                        .background(IxhYellow, profShape)
-                        .border(if (isGlass) 1.2.dp else 2.dp, design.resolvedOutline, profShape),
+                        .background(IxhPopPink, profShape)
+                        .border(if (isGlass) 1.2.dp else 2.2.dp, design.resolvedOutline, profShape),
                     contentAlignment = Alignment.Center
                 ) {
                     IxhDualToneSystemIcon(
@@ -2051,25 +2156,26 @@ fun IxhOrganicGreetingCard(
     val cardShape = if (isGlass) {
         RoundedCornerShape(design.cardCornerRadius)
     } else {
-        RoundedCornerShape(topStart = 30.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 36.dp)
+        RoundedCornerShape(topStart = 22.dp, topEnd = 14.dp, bottomStart = 14.dp, bottomEnd = 24.dp)
     }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .neubrutalShadow(
                 enabled = !isGlass,
-                cornerRadius = 26.dp,
-                offsetY = 5.dp,
-                offsetX = 3.5.dp,
+                cornerRadius = 20.dp,
+                offsetY = 5.8.dp,
+                offsetX = 4.2.dp,
                 shadowColor = design.resolvedShadowColor
             )
             .clip(cardShape)
             .background(IxhYellow, cardShape)
-            .border(if (isGlass) 1.4.dp else 2.6.dp, design.resolvedOutline, cardShape)
+            .border(if (isGlass) 1.4.dp else 2.8.dp, design.resolvedOutline, cardShape)
             .drawBehind {
                 val w = size.width
                 val h = size.height
 
+                // Pop Coral upper-right organic color block
                 val upperWave = Path().apply {
                     moveTo(w * 0.44f, 0f)
                     cubicTo(
@@ -2082,7 +2188,7 @@ fun IxhOrganicGreetingCard(
                 }
                 drawPath(
                     path = upperWave,
-                    color = Color(0xFFFFE47A).copy(alpha = 0.85f)
+                    color = IxhPopCoral.copy(alpha = 0.75f)
                 )
                 val upperWaveContour = Path().apply {
                     moveTo(w * 0.44f, 0f)
@@ -2094,10 +2200,11 @@ fun IxhOrganicGreetingCard(
                 }
                 drawPath(
                     path = upperWaveContour,
-                    color = IxhInk.copy(alpha = 0.18f),
+                    color = IxhInk.copy(alpha = 0.28f),
                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                 )
 
+                // Pop Mint lower accent ribbon
                 val lowerWave = Path().apply {
                     moveTo(0f, h * 0.68f)
                     cubicTo(
@@ -2111,7 +2218,7 @@ fun IxhOrganicGreetingCard(
                 }
                 drawPath(
                     path = lowerWave,
-                    color = Color(0xFFFFB703).copy(alpha = 0.34f)
+                    color = IxhPopMint.copy(alpha = 0.52f)
                 )
                 val lowerWaveContour = Path().apply {
                     moveTo(0f, h * 0.68f)
@@ -2123,11 +2230,11 @@ fun IxhOrganicGreetingCard(
                 }
                 drawPath(
                     path = lowerWaveContour,
-                    color = IxhInk.copy(alpha = 0.22f),
-                    style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                    color = IxhInk.copy(alpha = 0.28f),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                 )
 
-                val dotColor = IxhInk.copy(alpha = 0.13f)
+                val dotColor = IxhInk.copy(alpha = 0.18f)
                 val step = 12.dp.toPx()
                 for (row in 0..3) {
                     for (col in 0..5) {
@@ -2231,20 +2338,20 @@ fun IxhOrganicGreetingCard(
                 }
 
                 Spacer(modifier = Modifier.width(10.dp))
-                val mascotPodShape = RoundedCornerShape(topStart = 26.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 28.dp)
+                val mascotPodShape = RoundedCornerShape(topStart = 20.dp, topEnd = 13.dp, bottomStart = 13.dp, bottomEnd = 22.dp)
                 Box(
                     modifier = Modifier
                         .size(88.dp)
                         .neubrutalShadow(
                             enabled = !isGlass,
-                            cornerRadius = 22.dp,
-                            offsetY = 3.5.dp,
-                            offsetX = 2.5.dp,
+                            cornerRadius = 18.dp,
+                            offsetY = 4.dp,
+                            offsetX = 3.dp,
                             shadowColor = design.resolvedShadowColor
                         )
                         .clip(mascotPodShape)
-                        .background(design.resolvedBackground, mascotPodShape)
-                        .border(2.4.dp, design.resolvedOutline, mascotPodShape),
+                        .background(IxhPopSkyBg, mascotPodShape)
+                        .border(2.5.dp, design.resolvedOutline, mascotPodShape),
                     contentAlignment = Alignment.Center
                 ) {
                     IxhBlobMascot(
@@ -2300,14 +2407,15 @@ fun IxhOrganicGreetingCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(9.dp))
-                        .background(IxhInk)
+                        .background(IxhPopLavender)
+                        .border(1.5.dp, IxhInk, RoundedCornerShape(9.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "CARI",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = IxhYellow,
+                        color = IxhInk,
                         fontSize = 9.5.sp,
                         maxLines = 1
                     )
@@ -2327,34 +2435,49 @@ fun IxhOrganicModuleBanner(
     subtitle: String,
     modifier: Modifier = Modifier,
     iconType: IxhSystemIconType? = null,
-    containerColor: Color = IxhYellow,
-    accentWaveColor: Color = Color(0xFFFFE47A),
+    containerColor: Color = Color.Unspecified,
+    accentWaveColor: Color = Color.Unspecified,
     rightBadgeContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = rightBadgeContent
 ) {
     val design = LocalIxhDesign.current
     val isDark = design.darkMode
-    val resolvedContainer = when {
-        containerColor == IxhGreenBg && isDark -> design.resolvedSuccessBg
-        containerColor == IxhRedBg && isDark -> design.resolvedErrorBg
-        containerColor == IxhYellowLight && isDark -> design.resolvedYellowSoft
-        design.isGlass && !design.lowRamSolidMode -> containerColor.copy(alpha = 0.84f)
-        else -> containerColor
+    val defaultModuleColors = when (iconType) {
+        IxhSystemIconType.ABSENSI -> IxhPopMint to IxhPopMintLight
+        IxhSystemIconType.KAS, IxhSystemIconType.TAGIHAN -> IxhPopLavender to IxhPopLavenderLight
+        IxhSystemIconType.JADWAL -> IxhPopSky to IxhPopSkyLight
+        IxhSystemIconType.TUGAS -> IxhPopCoral to IxhPopCoralLight
+        IxhSystemIconType.PENGGUNA -> IxhPopPink to IxhPopPinkLight
+        IxhSystemIconType.PANEL_BOT -> IxhPopMint to IxhYellow
+        IxhSystemIconType.PENGUMUMAN -> IxhYellow to IxhPopSkyLight
+        else -> IxhYellow to Color(0xFFFFE47A)
     }
-    val textColor = if (resolvedContainer == IxhYellow || !isDark) IxhInk else design.resolvedInk
+    val effectiveContainerColor = if (containerColor == Color.Unspecified) defaultModuleColors.first else containerColor
+    val effectiveWaveColor = if (accentWaveColor == Color.Unspecified) defaultModuleColors.second else accentWaveColor
+    val resolvedContainer = when {
+        effectiveContainerColor == IxhGreenBg && isDark -> design.resolvedSuccessBg
+        effectiveContainerColor == IxhRedBg && isDark -> design.resolvedErrorBg
+        effectiveContainerColor == IxhYellowLight && isDark -> design.resolvedYellowSoft
+        design.isGlass && !design.lowRamSolidMode -> effectiveContainerColor.copy(alpha = 0.84f)
+        else -> effectiveContainerColor
+    }
+    val isVibrantSurface = effectiveContainerColor in listOf(
+        IxhYellow, IxhPopMint, IxhPopSky, IxhPopCoral, IxhPopLavender, IxhPopPink
+    )
+    val textColor = if (isVibrantSurface || !isDark) IxhInk else design.resolvedInk
     val bannerShape = if (design.isGlass) {
         RoundedCornerShape(design.cardCornerRadius)
     } else {
-        RoundedCornerShape(topStart = 26.dp, topEnd = 14.dp, bottomStart = 14.dp, bottomEnd = 30.dp)
+        RoundedCornerShape(topStart = 20.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 22.dp)
     }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .neubrutalShadow(
                 enabled = !design.isGlass,
-                cornerRadius = 22.dp,
-                offsetY = 4.dp,
-                offsetX = 3.dp,
+                cornerRadius = 18.dp,
+                offsetY = 5.2.dp,
+                offsetX = 3.8.dp,
                 shadowColor = design.resolvedShadowColor
             )
             .ixhLiquidGlassBackdropSurface(
@@ -2377,7 +2500,7 @@ fun IxhOrganicModuleBanner(
                     lineTo(w, 0f)
                     close()
                 }
-                drawPath(wave, color = accentWaveColor.copy(alpha = if (isDark && resolvedContainer != IxhYellow) 0.28f else 0.78f))
+                drawPath(wave, color = effectiveWaveColor.copy(alpha = if (isDark && !isVibrantSurface) 0.28f else 0.78f))
 
                 val contour = Path().apply {
                     moveTo(w * 0.42f, 0f)
@@ -2389,11 +2512,11 @@ fun IxhOrganicModuleBanner(
                 }
                 drawPath(
                     path = contour,
-                    color = textColor.copy(alpha = 0.18f),
-                    style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                    color = textColor.copy(alpha = 0.24f),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                 )
             }
-            .border(if (design.isGlass) 1.3.dp else 2.4.dp, design.resolvedOutline, bannerShape)
+            .border(if (design.isGlass) 1.3.dp else 2.8.dp, design.resolvedOutline, bannerShape)
             .padding(horizontal = 15.dp, vertical = 13.dp)
     ) {
         Row(
@@ -2492,7 +2615,8 @@ fun IxhSculptedSectionHeader(
     title: String,
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    markerColor: Color = IxhYellow
 ) {
     val design = LocalIxhDesign.current
     Row(
@@ -2508,11 +2632,18 @@ fun IxhSculptedSectionHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .width(8.dp)
-                    .height(20.dp)
+                    .width(10.dp)
+                    .height(22.dp)
+                    .neubrutalShadow(
+                        enabled = !design.isGlass,
+                        cornerRadius = 5.dp,
+                        offsetX = 1.4.dp,
+                        offsetY = 1.8.dp,
+                        shadowColor = design.resolvedShadowColor
+                    )
                     .clip(RoundedCornerShape(topStart = 6.dp, bottomEnd = 6.dp))
-                    .background(IxhYellow)
-                    .border(1.6.dp, design.resolvedOutline, RoundedCornerShape(topStart = 6.dp, bottomEnd = 6.dp))
+                    .background(markerColor)
+                    .border(1.8.dp, design.resolvedOutline, RoundedCornerShape(topStart = 6.dp, bottomEnd = 6.dp))
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
@@ -2534,16 +2665,23 @@ fun IxhSculptedSectionHeader(
             ) {
                 Box(
                     modifier = Modifier
+                        .neubrutalShadow(
+                            enabled = !design.isGlass,
+                            cornerRadius = 10.dp,
+                            offsetX = 1.6.dp,
+                            offsetY = 2.dp,
+                            shadowColor = design.resolvedShadowColor
+                        )
                         .clip(RoundedCornerShape(10.dp))
-                        .background(design.resolvedSurface)
-                        .border(1.6.dp, design.resolvedOutline, RoundedCornerShape(10.dp))
+                        .background(markerColor)
+                        .border(1.8.dp, design.resolvedOutline, RoundedCornerShape(10.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = actionLabel,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = design.resolvedInk,
+                        color = IxhInk,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -2613,21 +2751,34 @@ fun IxhSculptedFilterChip(
     selectedText: Color = IxhInk
 ) {
     val design = LocalIxhDesign.current
-    val chipShape = RoundedCornerShape(topStart = 15.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 16.dp)
+    val chipShape = RoundedCornerShape(topStart = 12.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 13.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressOffset by animateDpAsState(
+        targetValue = if (isPressed && !design.isGlass) 1.5.dp else 0.dp,
+        animationSpec = tween(75),
+        label = "filter_chip_press"
+    )
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
+            .offset(x = pressOffset * 0.7f, y = pressOffset)
             .neubrutalShadow(
                 enabled = !design.isGlass,
-                cornerRadius = 12.dp,
-                offsetY = if (selected) 2.6.dp else 1.8.dp,
-                offsetX = if (selected) 2.dp else 1.2.dp,
+                cornerRadius = 11.dp,
+                offsetY = ((if (selected) 3.2.dp else 2.2.dp) - pressOffset).coerceAtLeast(0.8.dp),
+                offsetX = ((if (selected) 2.4.dp else 1.6.dp) - pressOffset * 0.7f).coerceAtLeast(0.8.dp),
                 shadowColor = design.resolvedShadowColor
             )
             .clip(chipShape)
             .background(if (selected) selectedBg else design.resolvedSurface, chipShape)
-            .border(if (selected) 2.2.dp else 1.6.dp, design.resolvedOutline, chipShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .border(if (selected) 2.4.dp else 1.8.dp, design.resolvedOutline, chipShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -2958,9 +3109,11 @@ fun LiquidBottomTabs(
     windowInsets: WindowInsets = WindowInsets.navigationBars
 ) {
     val design = LocalIxhDesign.current
-    val backdrop = LocalLayerBackdrop.current
     val isGlass = design.isGlass
-    val useRealGlass = isGlass && !design.lowRamSolidMode && backdrop != null
+    val useAdaptiveGlass = isGlass
+    var dockWidthPx by remember { mutableStateOf(0f) }
+    var dockHeightPx by remember { mutableStateOf(0f) }
+    var gestureFocalOffset by remember { mutableStateOf(Offset.Zero) }
     val dockShape = if (isGlass) {
         RoundedCornerShape(28.dp)
     } else {
@@ -2969,17 +3122,17 @@ fun LiquidBottomTabs(
     val glassSurfaceTint = if (design.darkMode) {
         Color(0xFF201E26).copy(alpha = 0.56f)
     } else {
-        Color.White.copy(alpha = 0.48f)
+        Color.White.copy(alpha = 0.44f)
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(if (useRealGlass) Color.Transparent else design.resolvedBackground)
+            .background(if (useAdaptiveGlass) Color.Transparent else design.resolvedBackground)
             .windowInsetsPadding(windowInsets)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .neubrutalShadow(
@@ -2989,63 +3142,93 @@ fun LiquidBottomTabs(
                     offsetX = 2.8.dp,
                     shadowColor = design.resolvedShadowColor
                 )
-                .then(
-                    if (useRealGlass) {
-                        Modifier.drawBackdrop(
-                            backdrop = backdrop!!,
-                            shape = { dockShape },
-                            effects = {
-                                vibrancy()
-                                blur(20.dp.toPx())
-                                lens(
-                                    refractionHeight = 16.dp.toPx(),
-                                    refractionAmount = 32.dp.toPx()
-                                )
-                            },
-                            onDrawSurface = {
-                                drawRect(glassSurfaceTint)
-                            }
-                        )
-                    } else {
-                        Modifier
-                            .clip(dockShape)
-                            .background(design.resolvedSurface, dockShape)
-                    }
-                )
-                .drawBehind {
-                    val w = size.width
-                    val h = size.height
-                    val dockWave = Path().apply {
-                        moveTo(0f, h * 0.65f)
-                        cubicTo(w * 0.30f, h * 0.40f, w * 0.70f, h * 0.90f, w, h * 0.55f)
-                        lineTo(w, h)
-                        lineTo(0f, h)
-                        close()
-                    }
-                    drawPath(
-                        dockWave,
-                        color = design.resolvedYellowSoft.copy(alpha = if (useRealGlass) 0.24f else 0.45f)
-                    )
+                .clip(dockShape)
+                .onSizeChanged {
+                    dockWidthPx = it.width.toFloat()
+                    dockHeightPx = it.height.toFloat()
                 }
-                .border(
-                    width = if (isGlass) 1.3.dp else 2.4.dp,
-                    color = if (useRealGlass) {
-                        if (design.darkMode) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.65f)
-                    } else {
-                        design.resolvedOutline
-                    },
-                    shape = dockShape
-                )
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
+                .pointerInput(useAdaptiveGlass) {
+                    if (!useAdaptiveGlass) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        gestureFocalOffset = Offset(
+                            x = down.position.x - dockWidthPx * 0.5f,
+                            y = down.position.y - dockHeightPx * 0.5f
+                        )
+                        do {
+                            val event = awaitPointerEvent()
+                            val activeChange = event.changes.firstOrNull { it.pressed }
+                            if (activeChange != null) {
+                                gestureFocalOffset = Offset(
+                                    x = activeChange.position.x - dockWidthPx * 0.5f,
+                                    y = activeChange.position.y - dockHeightPx * 0.5f
+                                )
+                            }
+                        } while (event.changes.any { it.pressed })
+                        gestureFocalOffset = Offset.Zero
+                    }
+                }
         ) {
+            if (useAdaptiveGlass) {
+                IxhAdaptiveGlassLayer(
+                    shape = dockShape,
+                    surfaceTint = glassSurfaceTint,
+                    blurDp = 20.dp,
+                    refractionHeightDp = 16.dp,
+                    refractionAmountDp = 32.dp,
+                    magnifyScale = 1.20f,
+                    gestureFocalOffset = gestureFocalOffset,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (!useAdaptiveGlass) {
+                            Modifier
+                                .background(design.resolvedSurface, dockShape)
+                                .drawBehind {
+                                    val w = size.width
+                                    val h = size.height
+                                    val dockWave = Path().apply {
+                                        moveTo(0f, h * 0.65f)
+                                        cubicTo(w * 0.30f, h * 0.40f, w * 0.70f, h * 0.90f, w, h * 0.55f)
+                                        lineTo(w, h)
+                                        lineTo(0f, h)
+                                        close()
+                                    }
+                                    drawPath(
+                                        dockWave,
+                                        color = design.resolvedYellowSoft.copy(alpha = 0.45f)
+                                    )
+                                }
+                                .border(
+                                    width = 2.4.dp,
+                                    color = design.resolvedOutline,
+                                    shape = dockShape
+                                )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             MainNavTab.entries.forEach { tab ->
                 val selected = tab == currentTab
+                val tabAccentColor = when (tab) {
+                    MainNavTab.BERANDA -> IxhYellow
+                    MainNavTab.ABSENSI -> IxhPopMint
+                    MainNavTab.KAS -> IxhPopLavender
+                    MainNavTab.JADWAL -> IxhPopSky
+                    MainNavTab.TUGAS -> IxhPopCoral
+                }
                 val pillShape = if (isGlass) {
                     RoundedCornerShape(22.dp)
                 } else {
-                    RoundedCornerShape(topStart = 16.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 18.dp)
+                    RoundedCornerShape(topStart = 14.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 15.dp)
                 }
                 Column(
                     modifier = Modifier
@@ -3055,9 +3238,9 @@ fun LiquidBottomTabs(
                             if (selected && !isGlass) {
                                 Modifier.neubrutalShadow(
                                     enabled = true,
-                                    cornerRadius = 14.dp,
-                                    offsetY = 2.dp,
-                                    offsetX = 1.5.dp,
+                                    cornerRadius = 12.dp,
+                                    offsetY = 2.6.dp,
+                                    offsetX = 2.dp,
                                     shadowColor = design.resolvedShadowColor
                                 )
                             } else Modifier
@@ -3065,13 +3248,13 @@ fun LiquidBottomTabs(
                         .clip(pillShape)
                         .background(
                             when {
-                                selected && useRealGlass -> IxhYellow.copy(alpha = 0.80f)
-                                selected -> IxhYellow
+                                selected && useAdaptiveGlass -> tabAccentColor.copy(alpha = 0.80f)
+                                selected -> tabAccentColor
                                 else -> Color.Transparent
                             }
                         )
                         .then(
-                            if (selected) Modifier.border(if (isGlass) 1.2.dp else 2.dp, IxhInk, pillShape)
+                            if (selected) Modifier.border(if (isGlass) 1.2.dp else 2.2.dp, IxhInk, pillShape)
                             else Modifier
                         )
                         .clickable(role = Role.Tab, onClick = { onTabSelected(tab) })
@@ -3094,6 +3277,7 @@ fun LiquidBottomTabs(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
             }
         }
     }

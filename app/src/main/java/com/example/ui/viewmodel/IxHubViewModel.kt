@@ -21,18 +21,22 @@ import com.example.data.local.TaskDeadlineUtils
 import com.example.data.local.UserEntity
 import com.example.data.local.UserRole
 import com.example.data.local.WaNumberStatus
+import com.example.data.remote.VpsNetworkClient
 import com.example.data.repository.DatabaseBackupPackage
 import com.example.data.repository.GlobalSearchItem
 import com.example.data.repository.IxHubRepository
 import com.example.notifications.IxhNotificationHelper
 import com.example.notifications.IxhReminderScheduler
 import com.example.ui.components.MainNavTab
+import com.example.ui.theme.IxhLiquidGlassSupport
 import com.example.ui.theme.VisualThemeStyle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -128,7 +132,19 @@ data class BotConnectionState(
     val pterodactylStatus: String = "Belum Terhubung",
     val vpsBaseUrl: String = "",
     val vpsApiKey: String = "",
-    val lastVpsSyncStatus: String = "Belum dikonfigurasi — Masukkan URL & Token VPS di Pengaturan"
+    val lastVpsSyncStatus: String = "Belum dikonfigurasi — Masukkan URL & Token VPS di Pengaturan",
+    val isSyncing: Boolean = false,
+    val lastVpsSyncError: String? = null
+)
+
+data class ActivityLogsUiState(
+    val isLoading: Boolean = true,
+    val errorMessage: String? = null
+)
+
+data class SyncQueueUiState(
+    val isLoading: Boolean = true,
+    val errorMessage: String? = null
 )
 
 data class BackupUiState(
@@ -169,21 +185,28 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
     val announcements: StateFlow<List<AnnouncementEntity>> = repository.announcements.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
     )
-    val notifications: StateFlow<List<NotificationEntity>> = repository.notifications.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
-    )
-    val activityLogs: StateFlow<List<ActivityLogEntity>> = repository.activityLogs.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
-    )
-    val botTemplates: StateFlow<List<BotTemplateEntity>> = repository.botTemplates.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
-    )
-    val botDispatchLogs: StateFlow<List<BotDispatchLogEntity>> = repository.botDispatchLogs.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
-    )
-    val syncQueue: StateFlow<List<SyncQueueEntity>> = repository.syncQueue.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
-    )
+    val notifications: StateFlow<List<NotificationEntity>> = repository.notifications
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _activityLogs = MutableStateFlow<List<ActivityLogEntity>>(emptyList())
+    val activityLogs: StateFlow<List<ActivityLogEntity>> = _activityLogs.asStateFlow()
+    private val _activityLogsUiState = MutableStateFlow(ActivityLogsUiState())
+    val activityLogsUiState: StateFlow<ActivityLogsUiState> = _activityLogsUiState.asStateFlow()
+    private var activityLogsJob: Job? = null
+
+    val botTemplates: StateFlow<List<BotTemplateEntity>> = repository.botTemplates
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val botDispatchLogs: StateFlow<List<BotDispatchLogEntity>> = repository.botDispatchLogs
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _syncQueue = MutableStateFlow<List<SyncQueueEntity>>(emptyList())
+    val syncQueue: StateFlow<List<SyncQueueEntity>> = _syncQueue.asStateFlow()
+    private val _syncQueueUiState = MutableStateFlow(SyncQueueUiState())
+    val syncQueueUiState: StateFlow<SyncQueueUiState> = _syncQueueUiState.asStateFlow()
+    private var syncQueueJob: Job? = null
 
     private val _hasAdminAccount = MutableStateFlow(false)
     val hasAdminAccount: StateFlow<Boolean> = _hasAdminAccount.asStateFlow()
@@ -267,8 +290,17 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
     private val _darkTheme = MutableStateFlow(prefs.getBoolean("dark_theme", false))
     val darkTheme: StateFlow<Boolean> = _darkTheme.asStateFlow()
 
-    private val _lowRamSolidMode = MutableStateFlow(prefs.getBoolean("low_ram_solid_mode", false))
+    val isLowRamDeviceHardware: Boolean = IxhLiquidGlassSupport.isLowRamDevice(application)
+
+    private val _lowRamSolidMode = MutableStateFlow(
+        prefs.getBoolean("low_ram_solid_mode", isLowRamDeviceHardware)
+    )
     val lowRamSolidMode: StateFlow<Boolean> = _lowRamSolidMode.asStateFlow()
+
+    private val _glassEffectEnabled = MutableStateFlow(
+        if (isLowRamDeviceHardware) false else prefs.getBoolean("glass_effect_enabled", true)
+    )
+    val glassEffectEnabled: StateFlow<Boolean> = _glassEffectEnabled.asStateFlow()
 
     // Class & Bot Settings (ClassSettings & VPS Base URL persisted in SharedPreferences)
     private val _classSettings = MutableStateFlow(
@@ -315,8 +347,48 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
     val kasTabIndex: StateFlow<Int> = _kasTabIndex.asStateFlow()
 
     init {
+        retryLoadActivityLogs()
+        retryLoadSyncQueue()
         refreshStartupRoute()
         loadExistingBackupFileIfPresent()
+    }
+
+    fun retryLoadActivityLogs() {
+        activityLogsJob?.cancel()
+        _activityLogsUiState.value = ActivityLogsUiState(isLoading = true, errorMessage = null)
+        activityLogsJob = viewModelScope.launch {
+            repository.activityLogs
+                .catch { err ->
+                    _activityLogsUiState.value = ActivityLogsUiState(
+                        isLoading = false,
+                        errorMessage = err.message?.takeIf { it.isNotBlank() }
+                            ?: "Gagal membaca riwayat Audit Log dari database lokal."
+                    )
+                }
+                .collect { items ->
+                    _activityLogs.value = items
+                    _activityLogsUiState.value = ActivityLogsUiState(isLoading = false, errorMessage = null)
+                }
+        }
+    }
+
+    fun retryLoadSyncQueue() {
+        syncQueueJob?.cancel()
+        _syncQueueUiState.value = SyncQueueUiState(isLoading = true, errorMessage = null)
+        syncQueueJob = viewModelScope.launch {
+            repository.syncQueue
+                .catch { err ->
+                    _syncQueueUiState.value = SyncQueueUiState(
+                        isLoading = false,
+                        errorMessage = err.message?.takeIf { it.isNotBlank() }
+                            ?: "Gagal memuat antrean sinkronisasi lokal dari Room."
+                    )
+                }
+                .collect { items ->
+                    _syncQueue.value = items
+                    _syncQueueUiState.value = SyncQueueUiState(isLoading = false, errorMessage = null)
+                }
+        }
     }
 
     private fun loadExistingBackupFileIfPresent() {
@@ -831,8 +903,13 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearSyncedQueueItems() {
         viewModelScope.launch {
-            repository.clearSyncedQueueItems()
-            showToast("Riwayat antrean yang sudah tersinkron berhasil dibersihkan")
+            runCatching { repository.clearSyncedQueueItems() }
+                .onSuccess {
+                    showToast("Riwayat antrean yang sudah tersinkron berhasil dibersihkan")
+                }
+                .onFailure {
+                    showToast("Gagal membersihkan riwayat antrean lokal. Coba lagi nanti.")
+                }
         }
     }
 
@@ -1265,19 +1342,28 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val cleanUrl = baseUrl.trim()
-        prefs.edit().putString("vps_base_url", cleanUrl).apply()
+        val cleanKey = apiKey.trim()
+        val urlValidation = if (cleanUrl.isNotEmpty()) {
+            VpsNetworkClient.validateAndNormalizeVpsUrl(cleanUrl)
+        } else null
+        val savedUrl = urlValidation?.getOrNull() ?: cleanUrl
+
+        prefs.edit().putString("vps_base_url", savedUrl).apply()
+        val errorNote = urlValidation?.exceptionOrNull()?.message
         _botState.update {
             it.copy(
-                vpsBaseUrl = cleanUrl,
-                vpsApiKey = apiKey.trim(),
-                lastVpsSyncStatus = if (cleanUrl.isBlank() || apiKey.isBlank()) {
-                    "Belum dikonfigurasi — Masukkan URL & Token VPS"
-                } else {
-                    "Konfigurasi tersimpan • Klik Uji & Sinkronkan untuk memverifikasi koneksi"
+                vpsBaseUrl = savedUrl,
+                vpsApiKey = cleanKey,
+                lastVpsSyncError = errorNote,
+                lastVpsSyncStatus = when {
+                    errorNote != null -> errorNote
+                    cleanUrl.isBlank() || cleanKey.isBlank() ->
+                        "Belum dikonfigurasi — Masukkan URL & Token VPS"
+                    else -> "Konfigurasi tersimpan • Klik Simpan & Sinkronkan untuk menguji koneksi"
                 }
             )
         }
-        showToast("Konfigurasi VPS disimpan")
+        showToast(errorNote ?: "Konfigurasi VPS disimpan")
     }
 
     fun updateBotAutoPause(enabled: Boolean) {
@@ -1286,6 +1372,7 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun testAndSyncVpsNow() {
+        if (_botState.value.isSyncing) return
         viewModelScope.launch {
             val url = _botState.value.vpsBaseUrl
             val key = _botState.value.vpsApiKey
@@ -1295,48 +1382,83 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
                 _botState.update {
                     it.copy(
                         isConnected = false,
+                        isSyncing = false,
                         pterodactylStatus = "Belum Terhubung",
+                        lastVpsSyncError = msg,
                         lastVpsSyncStatus = msg
                     )
                 }
                 showToast(msg)
                 return@launch
             }
-            _botState.update { it.copy(lastVpsSyncStatus = "Menghubungi server VPS...") }
-            val userList = users.value
-            val txList = transactions.value
-            val present = userList.count { it.attendanceToday == AttendanceStatus.HADIR.name }
-            val netCash = txList.sumOf { if (it.isIncome) it.amount else -it.amount }
-            val result = repository.syncWithVps(
-                baseUrl = url,
-                apiKey = key,
-                totalStudents = userList.size,
-                confirmedCash = netCash,
-                presentCount = present
-            )
-            result.fold(
-                onSuccess = { msg ->
-                    _botState.update {
-                        it.copy(
-                            isConnected = true,
-                            pterodactylStatus = "Terhubung",
-                            lastVpsSyncStatus = msg
-                        )
-                    }
-                    showToast(msg)
-                },
-                onFailure = { err ->
-                    val statusMsg = "Gagal terhubung ke VPS (${err.message?.take(36) ?: "Offline"}) • Data tersimpan di antrean lokal"
-                    _botState.update {
-                        it.copy(
-                            isConnected = false,
-                            pterodactylStatus = "Belum Terhubung",
-                            lastVpsSyncStatus = statusMsg
-                        )
-                    }
-                    showToast(statusMsg)
+            val urlCheck = VpsNetworkClient.validateAndNormalizeVpsUrl(url)
+            if (urlCheck.isFailure) {
+                val errText = urlCheck.exceptionOrNull()?.message ?: "Format URL VPS tidak valid."
+                _botState.update {
+                    it.copy(
+                        isConnected = false,
+                        isSyncing = false,
+                        pterodactylStatus = "URL Tidak Valid",
+                        lastVpsSyncError = errText,
+                        lastVpsSyncStatus = errText
+                    )
                 }
-            )
+                showToast(errText)
+                return@launch
+            }
+            _botState.update {
+                it.copy(
+                    isSyncing = true,
+                    lastVpsSyncError = null,
+                    lastVpsSyncStatus = "Menghubungi server VPS..."
+                )
+            }
+            try {
+                val userList = users.value
+                val txList = transactions.value
+                val present = userList.count { it.attendanceToday == AttendanceStatus.HADIR.name }
+                val netCash = txList.sumOf { if (it.isIncome) it.amount else -it.amount }
+                val result = repository.syncWithVps(
+                    baseUrl = url,
+                    apiKey = key,
+                    totalStudents = userList.size,
+                    confirmedCash = netCash,
+                    presentCount = present
+                )
+                result.fold(
+                    onSuccess = { msg ->
+                        _botState.update {
+                            it.copy(
+                                isConnected = true,
+                                isSyncing = false,
+                                pterodactylStatus = "Terhubung",
+                                lastVpsSyncError = null,
+                                lastVpsSyncStatus = msg
+                            )
+                        }
+                        showToast(msg)
+                    },
+                    onFailure = { err ->
+                        val friendlyErr = err.message?.takeIf { it.isNotBlank() }
+                            ?: "Gagal terhubung ke server VPS."
+                        val statusMsg = "$friendlyErr • Data tetap tersimpan aman di antrean lokal."
+                        _botState.update {
+                            it.copy(
+                                isConnected = false,
+                                isSyncing = false,
+                                pterodactylStatus = "Belum Terhubung",
+                                lastVpsSyncError = friendlyErr,
+                                lastVpsSyncStatus = statusMsg
+                            )
+                        }
+                        showToast(statusMsg)
+                    }
+                )
+            } finally {
+                if (_botState.value.isSyncing) {
+                    _botState.update { it.copy(isSyncing = false) }
+                }
+            }
         }
     }
 
@@ -1568,19 +1690,28 @@ class IxHubViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Visual Theme (Persisted in SharedPreferences)
-    fun applyVisualTheme(style: VisualThemeStyle, dark: Boolean, lowRamSolid: Boolean) {
+    fun applyVisualTheme(
+        style: VisualThemeStyle,
+        dark: Boolean,
+        lowRamSolid: Boolean,
+        glassEffect: Boolean = _glassEffectEnabled.value
+    ) {
         val prev = _visualTheme.value
         val prevDark = _darkTheme.value
+        val prevGlass = _glassEffectEnabled.value
+        val effectiveGlass = if (isLowRamDeviceHardware || lowRamSolid) false else glassEffect
         _visualTheme.value = style
         _darkTheme.value = dark
         _lowRamSolidMode.value = lowRamSolid
+        _glassEffectEnabled.value = effectiveGlass
         prefs.edit()
             .putString("visual_theme", style.name)
             .putBoolean("dark_theme", dark)
             .putBoolean("low_ram_solid_mode", lowRamSolid)
+            .putBoolean("glass_effect_enabled", effectiveGlass)
             .apply()
         val label = if (style == VisualThemeStyle.LIQUID_GLASS) "Liquid Glass" else "Neubrutalism"
-        if (prev != style || prevDark != dark) {
+        if (prev != style || prevDark != dark || prevGlass != effectiveGlass) {
             showToast("Tema $label${if (dark) " (Gelap)" else ""} diterapkan")
         }
     }

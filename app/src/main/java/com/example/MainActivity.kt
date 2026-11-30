@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -118,9 +119,12 @@ import com.example.ui.screens.UserProblematicNumbersScreen
 import com.example.ui.theme.IxhCream
 import com.example.ui.theme.IxhInk
 import com.example.ui.theme.IxhYellow
+import com.example.ui.theme.LocalCompatBackdrop
 import com.example.ui.theme.LocalIxhDesign
 import com.example.ui.theme.LocalLayerBackdrop
 import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.ixhCompatBackdropSource
+import com.example.ui.theme.rememberIxhCompatBackdropState
 import com.example.ui.viewmodel.AppScreenRoute
 import com.example.ui.viewmodel.IxHubViewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -138,11 +142,14 @@ class MainActivity : ComponentActivity() {
             val visualTheme by vm.visualTheme.collectAsState()
             val darkTheme by vm.darkTheme.collectAsState()
             val lowRamSolidMode by vm.lowRamSolidMode.collectAsState()
+            val glassEffectEnabled by vm.glassEffectEnabled.collectAsState()
 
             MyApplicationTheme(
                 darkTheme = darkTheme,
                 visualStyle = visualTheme,
-                lowRamSolidMode = lowRamSolidMode
+                lowRamSolidMode = lowRamSolidMode,
+                glassEffectEnabled = glassEffectEnabled,
+                isLowRamHardware = vm.isLowRamDeviceHardware
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     IxHubRootApp(
@@ -183,6 +190,8 @@ fun IxHubRootApp(
     val botTemplates by vm.botTemplates.collectAsState()
     val botDispatchLogs by vm.botDispatchLogs.collectAsState()
     val syncQueue by vm.syncQueue.collectAsState()
+    val activityLogsUiState by vm.activityLogsUiState.collectAsState()
+    val syncQueueUiState by vm.syncQueueUiState.collectAsState()
 
     val selectedScheduleDay by vm.selectedScheduleDay.collectAsState()
     val selectedScheduleItem by vm.selectedScheduleItem.collectAsState()
@@ -260,14 +269,28 @@ fun IxHubRootApp(
     }
 
     val backdrop = rememberLayerBackdrop()
+    val compatBackdrop = rememberIxhCompatBackdropState()
 
-    CompositionLocalProvider(LocalLayerBackdrop provides backdrop) {
+    CompositionLocalProvider(
+        LocalLayerBackdrop provides backdrop,
+        LocalCompatBackdrop provides compatBackdrop
+    ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .ixhOrganicScreenBackdrop()
-                    .layerBackdrop(backdrop)
+                    .then(
+                        if (design.shouldUseKyantBackdrop(Build.VERSION.SDK_INT)) {
+                            Modifier.layerBackdrop(backdrop)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .ixhCompatBackdropSource(
+                        state = compatBackdrop,
+                        enabled = design.shouldUseCompatMagnifier(Build.VERSION.SDK_INT)
+                    )
             ) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -912,7 +935,9 @@ fun IxHubRootApp(
                         logs = activityLogs,
                         onOpenLogDetail = { vm.openActivityLogDetail(it) },
                         onExportToast = { vm.showToast(it) },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        uiState = activityLogsUiState,
+                        onRetry = { vm.retryLoadActivityLogs() }
                     )
                 }
 
@@ -945,6 +970,7 @@ fun IxHubRootApp(
                 }
 
                 AppScreenRoute.SETTINGS_APPEARANCE -> {
+                    val glassEffectEnabledState by vm.glassEffectEnabled.collectAsState()
                     SettingsAppearanceScreen(
                         currentStyle = visualTheme,
                         darkTheme = darkTheme,
@@ -952,7 +978,12 @@ fun IxHubRootApp(
                         onApplyTheme = { style, dark, lowRam ->
                             vm.applyVisualTheme(style, dark, lowRam)
                         },
-                        onBack = { vm.navigateBack() }
+                        onBack = { vm.navigateBack() },
+                        glassEffectEnabled = glassEffectEnabledState,
+                        isLowRamHardware = vm.isLowRamDeviceHardware,
+                        onApplyGlassTheme = { style, dark, lowRam, glassEffect ->
+                            vm.applyVisualTheme(style, dark, lowRam, glassEffect)
+                        }
                     )
                 }
 
@@ -980,7 +1011,9 @@ fun IxHubRootApp(
                         onSyncNow = { vm.testAndSyncVpsNow() },
                         onClearSyncedQueue = { vm.clearSyncedQueueItems() },
                         onBack = { vm.navigateBack() },
-                        activeUserRole = activeUser.role
+                        activeUserRole = activeUser.role,
+                        queueUiState = syncQueueUiState,
+                        onRetryQueue = { vm.retryLoadSyncQueue() }
                     )
                 }
 

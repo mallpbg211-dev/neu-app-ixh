@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,12 +42,14 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
@@ -52,6 +57,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +67,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,10 +77,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -86,6 +97,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.AnnouncementEntity
@@ -93,6 +105,7 @@ import com.example.data.local.NotificationEntity
 import com.example.data.local.PasswordSecurity
 import com.example.data.local.SyncQueueEntity
 import com.example.data.local.UserEntity
+import com.example.data.remote.VpsNetworkClient
 import com.example.data.local.UserRole
 import com.example.data.local.WaNumberStatus
 import com.example.data.repository.GlobalSearchItem
@@ -129,6 +142,7 @@ import com.example.ui.components.formatIndonesianWaPhone
 import com.example.ui.components.formatWaStatusLabel
 import com.example.ui.components.ixhOrganicScreenBackdrop
 import com.example.ui.components.neubrutalShadow
+import com.example.ui.theme.IxhAdaptiveGlassLayer
 import com.example.ui.theme.IxhAmberBg
 import com.example.ui.theme.IxhBlue
 import com.example.ui.theme.IxhBlueBg
@@ -139,6 +153,12 @@ import com.example.ui.theme.IxhGreen
 import com.example.ui.theme.IxhGreenBg
 import com.example.ui.theme.IxhGreenText
 import com.example.ui.theme.IxhInk
+import com.example.ui.theme.IxhLiquidGlassSupport
+import com.example.ui.theme.IxhPopCoral
+import com.example.ui.theme.IxhPopLavender
+import com.example.ui.theme.IxhPopMint
+import com.example.ui.theme.IxhPopPink
+import com.example.ui.theme.IxhPopSky
 import com.example.ui.theme.IxhRed
 import com.example.ui.theme.IxhRedBg
 import com.example.ui.theme.IxhSurfaceMuted
@@ -146,11 +166,16 @@ import com.example.ui.theme.IxhTextSecondary
 import com.example.ui.theme.IxhWhite
 import com.example.ui.theme.IxhYellow
 import com.example.ui.theme.IxhYellowLight
-import com.example.ui.theme.LocalIxhDesign
 import com.example.ui.theme.VisualThemeStyle
+import com.example.ui.theme.ixhCompatBackdropSource
+import com.example.ui.theme.rememberIxhCompatBackdropState
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlin.math.roundToInt
 import com.example.ui.viewmodel.AppScreenRoute
 import com.example.ui.viewmodel.BackupUiState
 import com.example.ui.viewmodel.BotConnectionState
+import com.example.ui.viewmodel.SyncQueueUiState
 import com.example.ui.viewmodel.TourUiState
 
 // =========================================================================
@@ -1393,7 +1418,7 @@ fun ProfileMainScreen(
                         lineTo(w, 0f)
                         close()
                     }
-                    drawPath(upperWave, color = Color(0xFFFFE47A).copy(alpha = 0.85f))
+                    drawPath(upperWave, color = IxhPopPink.copy(alpha = 0.72f))
 
                     val lowerWave = Path().apply {
                         moveTo(0f, h * 0.70f)
@@ -1402,7 +1427,7 @@ fun ProfileMainScreen(
                         lineTo(0f, h)
                         close()
                     }
-                    drawPath(lowerWave, color = Color(0xFFFFB703).copy(alpha = 0.28f))
+                    drawPath(lowerWave, color = IxhPopSky.copy(alpha = 0.45f))
                     val contour = Path().apply {
                         moveTo(0f, h * 0.70f)
                         cubicTo(w * 0.34f, h * 0.56f, w * 0.68f, h * 0.88f, w, h * 0.62f)
@@ -1725,11 +1750,17 @@ fun SettingsAppearanceScreen(
     darkTheme: Boolean,
     lowRamSolidMode: Boolean,
     onApplyTheme: (VisualThemeStyle, Boolean, Boolean) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    glassEffectEnabled: Boolean = true,
+    isLowRamHardware: Boolean = false,
+    onApplyGlassTheme: ((VisualThemeStyle, Boolean, Boolean, Boolean) -> Unit)? = null
 ) {
     var selectedStyle by remember(currentStyle) { mutableStateOf(currentStyle) }
     var isDark by remember(darkTheme) { mutableStateOf(darkTheme) }
     var isLowRam by remember(lowRamSolidMode) { mutableStateOf(lowRamSolidMode) }
+    var isGlassEffect by remember(glassEffectEnabled, isLowRamHardware) {
+        mutableStateOf(if (isLowRamHardware) false else glassEffectEnabled)
+    }
 
     Column(
         modifier = Modifier
@@ -1781,15 +1812,17 @@ fun SettingsAppearanceScreen(
                     }
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = "Garis tepi tegas hitam, bayangan taktil, dan warna kuning hangat #FFC928.",
+                        text = "Garis tepi tegas, bayangan taktil, dan aksen warna pop Neubrutalism (Kuning, Mint, Biru, Koral & Lavender).",
                         style = MaterialTheme.typography.bodySmall,
                         color = design.resolvedTextSecondary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhYellow).border(1.8.dp, design.resolvedOutline, CircleShape))
-                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(design.resolvedBackground).border(1.8.dp, design.resolvedOutline, CircleShape))
-                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(design.resolvedInk).border(1.8.dp, design.resolvedOutline, CircleShape))
+                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhPopMint).border(1.8.dp, design.resolvedOutline, CircleShape))
+                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhPopSky).border(1.8.dp, design.resolvedOutline, CircleShape))
+                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhPopCoral).border(1.8.dp, design.resolvedOutline, CircleShape))
+                        Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(IxhPopLavender).border(1.8.dp, design.resolvedOutline, CircleShape))
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1886,20 +1919,214 @@ fun SettingsAppearanceScreen(
                         color = design.resolvedInk
                     )
                     Text(
-                        text = "Matikan efek transparan & animasi maskot untuk perangkat entry-level.",
+                        text = if (isLowRamHardware) {
+                            "Aktif otomatis: perangkat terdeteksi low-RAM (ActivityManager.isLowRamDevice)."
+                        } else {
+                            "Matikan efek transparan & animasi maskot untuk perangkat entry-level."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = design.resolvedTextSecondary
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                IxhNeubrutalToggle(checked = isLowRam, onCheckedChange = { isLowRam = it })
+                IxhNeubrutalToggle(
+                    checked = isLowRam,
+                    onCheckedChange = { enabled ->
+                        isLowRam = enabled
+                        if (enabled) isGlassEffect = false
+                    }
+                )
+            }
+        }
+
+        val currentView = LocalView.current
+        val previewTier = IxhLiquidGlassSupport.resolveRenderTier(
+            sdkInt = Build.VERSION.SDK_INT,
+            isGlassTheme = selectedStyle == VisualThemeStyle.LIQUID_GLASS,
+            glassEffectEnabled = isGlassEffect,
+            lowRamSolidMode = isLowRam,
+            isLowRamDevice = isLowRamHardware,
+            isHardwareAccelerated = currentView.isHardwareAccelerated,
+            hasKyantBackdrop = true,
+            hasCompatBackdrop = true
+        )
+        IxhCard(backgroundColor = design.resolvedSurface, hasHardShadow = true) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Efek kaca",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = design.resolvedInk
+                        )
+                        IxhStatusChip(
+                            text = previewTier.displayLabel,
+                            tone = if (previewTier.name == "SIMPLE_FALLBACK") ChipTone.NEUTRAL else ChipTone.BLUE
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = when {
+                            isLowRamHardware -> "Dimatikan otomatis karena perangkat low-RAM (menggunakan fallback kaca sederhana)."
+                            isLowRam -> "Dinonaktifkan saat Mode Hemat RAM aktif; fallback kaca sederhana digunakan."
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                                "Android 13+: menggunakan Kyant0 Backdrop dengan shader refraksi & blur pada bilah navigasi."
+                            else ->
+                                "Android 8–12: menggunakan compatibility magnifier GraphicsLayer (1,2x) & blur khusus API 31+."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = design.resolvedTextSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                IxhNeubrutalToggle(
+                    checked = isGlassEffect && !isLowRamHardware && !isLowRam,
+                    onCheckedChange = { checked ->
+                        if (!isLowRamHardware) {
+                            isGlassEffect = checked
+                            if (checked) {
+                                isLowRam = false
+                                selectedStyle = VisualThemeStyle.LIQUID_GLASS
+                            }
+                        }
+                    },
+                    testTag = "glass_effect_toggle"
+                )
+            }
+        }
+
+        // Pratinjau interaktif lensa kaca pembesar (elemen kaca berat ke-2 hanya saat pratinjau di layar ini)
+        val previewTokens = design.copy(
+            style = selectedStyle,
+            darkMode = isDark,
+            lowRamSolidMode = isLowRam,
+            glassEffectEnabled = isGlassEffect && !isLowRamHardware && !isLowRam,
+            isLowRamHardware = isLowRamHardware
+        )
+        CompositionLocalProvider(LocalIxhDesign provides previewTokens) {
+            val previewKyant = rememberLayerBackdrop()
+            val previewCompat = rememberIxhCompatBackdropState()
+            var containerW by remember { mutableStateOf(0f) }
+            var containerH by remember { mutableStateOf(0f) }
+            var dragOffset by remember { mutableStateOf(Offset.Zero) }
+            val lensShape = RoundedCornerShape(24.dp)
+
+            IxhCard(backgroundColor = design.resolvedSurface, hasHardShadow = false) {
+                Text(
+                    text = "PRATINJAU LENSA KACA INTERAKTIF (GESER KAPSUL)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = design.resolvedInk
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(104.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .onSizeChanged {
+                            containerW = it.width.toFloat()
+                            containerH = it.height.toFloat()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (previewTokens.shouldUseKyantBackdrop(Build.VERSION.SDK_INT)) {
+                                    Modifier.layerBackdrop(previewKyant)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .ixhCompatBackdropSource(
+                                state = previewCompat,
+                                enabled = previewTokens.shouldUseCompatMagnifier(Build.VERSION.SDK_INT)
+                            )
+                            .background(if (isDark) Color(0xFF1F1D26) else IxhCream)
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IxhStatusChip(text = "IX-H", tone = ChipTone.YELLOW)
+                        IxhStatusChip(text = "ABSENSI", tone = ChipTone.GREEN)
+                        IxhStatusChip(text = "KAS", tone = ChipTone.BLUE)
+                        IxhStatusChip(text = "TUGAS", tone = ChipTone.RED)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt())
+                            }
+                            .size(width = 186.dp, height = 56.dp)
+                            .clip(lensShape)
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragEnd = { dragOffset = Offset.Zero },
+                                    onDragCancel = { dragOffset = Offset.Zero }
+                                ) { change, dragAmount ->
+                                    change.consume()
+                                    val maxDx = (containerW * 0.25f).coerceAtLeast(24f)
+                                    val maxDy = (containerH * 0.18f).coerceAtLeast(12f)
+                                    dragOffset = Offset(
+                                        x = (dragOffset.x + dragAmount.x).coerceIn(-maxDx, maxDx),
+                                        y = (dragOffset.y + dragAmount.y).coerceIn(-maxDy, maxDy)
+                                    )
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        IxhAdaptiveGlassLayer(
+                            shape = lensShape,
+                            surfaceTint = if (isDark) {
+                                Color(0xFF201E26).copy(alpha = 0.44f)
+                            } else {
+                                Color.White.copy(alpha = 0.34f)
+                            },
+                            blurDp = 16.dp,
+                            refractionHeightDp = 14.dp,
+                            refractionAmountDp = 28.dp,
+                            magnifyScale = 1.20f,
+                            gestureFocalOffset = dragOffset * 0.35f,
+                            overrideKyantBackdrop = previewKyant,
+                            overrideCompatBackdrop = previewCompat,
+                            modifier = Modifier.matchParentSize()
+                        )
+                        Text(
+                            text = when {
+                                selectedStyle == VisualThemeStyle.NEUBRUTALISM -> "Mode Neubrutalism"
+                                previewTier.name == "KYANT_SHADER_API33" -> "Kyant0 Shader & Lens"
+                                previewTier.name == "COMPAT_MAGNIFIER_API26_32" -> "Lensa Kaca 1,2x"
+                                else -> "Fallback Sederhana"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isDark) Color.White else IxhInk
+                        )
+                    }
+                }
             }
         }
 
         IxhPrimaryButton(
             text = "Terapkan Tema Sekarang",
             onClick = {
-                onApplyTheme(selectedStyle, isDark, isLowRam)
+                val effectiveGlass = isGlassEffect && !isLowRamHardware && !isLowRam
+                if (onApplyGlassTheme != null) {
+                    onApplyGlassTheme(selectedStyle, isDark, isLowRam, effectiveGlass)
+                } else {
+                    onApplyTheme(selectedStyle, isDark, isLowRam)
+                }
                 onBack()
             },
             testTag = "apply_theme_button"
@@ -2001,15 +2228,23 @@ fun SettingsVpsSyncScreen(
     onSyncNow: () -> Unit,
     onClearSyncedQueue: () -> Unit = {},
     onBack: () -> Unit,
-    activeUserRole: String = UserRole.ADMIN.name
+    activeUserRole: String = UserRole.ADMIN.name,
+    queueUiState: SyncQueueUiState = SyncQueueUiState(isLoading = false),
+    onRetryQueue: () -> Unit = {}
 ) {
-    var baseUrl by remember(botState) { mutableStateOf(botState.vpsBaseUrl) }
-    var apiKey by remember(botState) { mutableStateOf(botState.vpsApiKey) }
+    var baseUrl by remember(botState.vpsBaseUrl) { mutableStateOf(botState.vpsBaseUrl) }
+    var apiKey by remember(botState.vpsApiKey) { mutableStateOf(botState.vpsApiKey) }
     var showConfirmClear by remember { mutableStateOf(false) }
+    var visibleQueueLimit by remember { mutableIntStateOf(15) }
     val isAdmin = activeUserRole == UserRole.ADMIN.name
     val pendingCount = syncQueue.count { it.status == "PENDING" }
+    val failedCount = syncQueue.count { it.status == "FAILED" }
     val syncedCount = syncQueue.count { it.status == "SYNCED" }
     val design = LocalIxhDesign.current
+    val urlInlineError = remember(baseUrl) {
+        if (baseUrl.isBlank()) null
+        else VpsNetworkClient.validateAndNormalizeVpsUrl(baseUrl).exceptionOrNull()?.message
+    }
 
     if (showConfirmClear) {
         AlertDialog(
@@ -2105,50 +2340,122 @@ fun SettingsVpsSyncScreen(
             onValueChange = { if (isAdmin) baseUrl = it },
             label = "Endpoint URL Server VPS",
             placeholder = "Contoh: https://api.ixh-spensari.my.id/v1",
-            enabled = isAdmin,
+            enabled = isAdmin && !botState.isSyncing,
             testTag = "vps_url_input"
         )
+        if (urlInlineError != null) {
+            Text(
+                text = urlInlineError,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = design.resolvedErrorText,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
 
         IxhStyledTextField(
             value = apiKey,
             onValueChange = { if (isAdmin) apiKey = it },
             label = "Bearer Token / API Key VPS",
             placeholder = "Masukkan bearer token VPS",
-            enabled = isAdmin,
+            enabled = isAdmin && !botState.isSyncing,
             visualTransformation = PasswordVisualTransformation(),
             testTag = "vps_token_input"
         )
 
-        IxhCard(backgroundColor = IxhWhite) {
-            Text("STATUS SINKRONISASI TERAKHIR", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = IxhInk)
+        IxhCard(backgroundColor = design.resolvedSurface) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "STATUS SINKRONISASI TERAKHIR",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = design.resolvedInk
+                )
+                if (botState.isSyncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = design.resolvedInk
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = botState.lastVpsSyncStatus,
+                text = botState.lastVpsSyncStatus.ifBlank { "Menunggu sinkronisasi VPS." },
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
-                color = IxhInk
+                color = if (botState.lastVpsSyncError != null) design.resolvedErrorText else design.resolvedInk
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 IxhStatusChip(text = "Pending: $pendingCount", tone = ChipTone.YELLOW)
+                if (failedCount > 0) {
+                    IxhStatusChip(text = "Gagal: $failedCount", tone = ChipTone.RED)
+                }
                 IxhStatusChip(text = "Tersinkron: $syncedCount", tone = ChipTone.GREEN)
+            }
+        }
+
+        val syncErr = botState.lastVpsSyncError
+        if (!syncErr.isNullOrBlank()) {
+            IxhCard(
+                backgroundColor = design.resolvedErrorBg,
+                borderColor = IxhRed
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.ErrorOutline,
+                        contentDescription = "Peringatan sinkronisasi VPS",
+                        tint = design.resolvedErrorText,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = syncErr,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = design.resolvedErrorText
+                    )
+                }
+                if (isAdmin) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    IxhSecondaryButton(
+                        text = "Coba Lagi Sinkronisasi",
+                        icon = Icons.Outlined.Refresh,
+                        enabled = !botState.isSyncing,
+                        onClick = {
+                            onSaveVpsConfig(baseUrl, apiKey)
+                            onSyncNow()
+                        },
+                        testTag = "vps_retry_sync_button"
+                    )
+                }
             }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IxhPrimaryButton(
-                text = "Simpan & Sinkronkan ke VPS",
+                text = if (botState.isSyncing) "Menyinkronkan..." else "Simpan & Sinkronkan ke VPS",
                 onClick = {
                     onSaveVpsConfig(baseUrl, apiKey)
                     onSyncNow()
                 },
-                enabled = isAdmin,
+                enabled = isAdmin && !botState.isSyncing,
                 modifier = Modifier.weight(1f),
                 testTag = "sync_vps_now_button"
             )
             if (syncedCount > 0 && isAdmin) {
                 IxhSecondaryButton(
                     text = "Bersihkan ($syncedCount)",
+                    enabled = !botState.isSyncing,
                     onClick = { showConfirmClear = true },
                     modifier = Modifier.weight(1f)
                 )
@@ -2160,7 +2467,7 @@ fun SettingsVpsSyncScreen(
                 text = "KEBIJAKAN RESOLUSI KONFLIK DATA (§22.5)",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.ExtraBold,
-                color = IxhInk
+                color = design.resolvedInk
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -2168,62 +2475,99 @@ fun SettingsVpsSyncScreen(
                     "• Absensi & Pengguna: SERVER_AUTHORITATIVE_MERGE (Rekonsiliasi aman dengan jejak audit)\n" +
                     "• Jadwal, Tugas & Pengumuman: LAST_WRITE_WINS (Berdasarkan timestamp pembaruan)",
                 style = MaterialTheme.typography.bodySmall,
-                color = IxhInk
+                color = design.resolvedInk
             )
         }
 
         IxhSculptedSectionHeader(title = "Antrean Sinkronisasi Lokal (${syncQueue.size})")
 
-        if (syncQueue.isEmpty()) {
+        val queueErr = queueUiState.errorMessage
+        if (queueUiState.isLoading && syncQueue.isEmpty()) {
+            IxhCard(backgroundColor = design.resolvedSurface) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.2.dp, color = design.resolvedInk)
+                    Text(
+                        text = "Memuat antrean sinkronisasi lokal...",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = design.resolvedTextSecondary
+                    )
+                }
+            }
+        } else if (!queueErr.isNullOrBlank()) {
+            IxhCard(backgroundColor = design.resolvedErrorBg, borderColor = IxhRed) {
+                Text(
+                    text = queueErr,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = design.resolvedErrorText
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                IxhSecondaryButton(
+                    text = "Coba Lagi Muat Antrean",
+                    icon = Icons.Outlined.Refresh,
+                    onClick = onRetryQueue,
+                    testTag = "vps_retry_queue_button"
+                )
+            }
+        } else if (syncQueue.isEmpty()) {
             IxhEmptyStateCard(
                 title = "Antrean sinkronisasi kosong.",
                 subtitle = "Perubahan data lokal baru akan otomatis masuk ke antrean ini hingga disinkronkan ke VPS.",
                 mascotState = BlobMascotState.SMILE
             )
         } else {
-            syncQueue.take(15).forEach { item ->
+            val visibleItems = syncQueue.take(visibleQueueLimit)
+            visibleItems.forEach { item ->
                 val (tone, stripe) = when (item.status) {
                     "SYNCED" -> ChipTone.GREEN to IxhGreen
                     "FAILED" -> ChipTone.RED to IxhRed
                     else -> ChipTone.YELLOW to IxhYellow
                 }
                 IxhCard(backgroundColor = design.resolvedSurface, leftStripeColor = stripe) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        FlowRow(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            IxhStatusChip(text = "${item.entityType} • ${item.operation}", tone = ChipTone.OUTLINE_YELLOW)
-                            IxhStatusChip(text = item.status, tone = tone)
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = item.actorName.ifBlank { "Lokal" },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = design.resolvedTextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        IxhStatusChip(
+                            text = "${item.entityType.ifBlank { "Data" }} • ${item.operation.ifBlank { "UPDATE" }}",
+                            tone = ChipTone.OUTLINE_YELLOW
                         )
+                        IxhStatusChip(text = item.status.ifBlank { "PENDING" }, tone = tone)
                     }
-                    Spacer(modifier = Modifier.height(5.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = item.summary,
+                        text = item.summary.ifBlank { "Perubahan data lokal" },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = design.resolvedInk
                     )
                     Text(
-                        text = "Aturan Konflik: ${item.conflictRule} • ID: ${item.eventId.takeLast(12)}",
+                        text = "Pelaku: ${item.actorName.ifBlank { "Lokal" }} • Aturan: ${item.conflictRule.ifBlank { "LAST_WRITE_WINS" }} • ID: ${item.eventId.takeLast(12)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = design.resolvedTextSecondary
                     )
+                    if (item.lastError.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "Catatan terakhir: ${item.lastError}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = design.resolvedErrorText
+                        )
+                    }
                 }
+            }
+            if (syncQueue.size > visibleQueueLimit) {
+                IxhSecondaryButton(
+                    text = "Tampilkan Lebih Banyak (${syncQueue.size - visibleQueueLimit} tersisa)",
+                    onClick = { visibleQueueLimit += 15 }
+                )
             }
         }
         Spacer(modifier = Modifier.height(24.dp))

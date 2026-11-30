@@ -110,6 +110,11 @@ import com.example.ui.theme.IxhGreen
 import com.example.ui.theme.IxhGreenBg
 import com.example.ui.theme.IxhGreenText
 import com.example.ui.theme.IxhInk
+import com.example.ui.theme.IxhPopCoralBg
+import com.example.ui.theme.IxhPopLavender
+import com.example.ui.theme.IxhPopLavenderBg
+import com.example.ui.theme.IxhPopMint
+import com.example.ui.theme.IxhPopMintBg
 import com.example.ui.theme.IxhRed
 import com.example.ui.theme.IxhRedBg
 import com.example.ui.theme.IxhSurfaceMuted
@@ -198,21 +203,23 @@ fun CashMainTabScreen(
                 tabs = listOf("Transaksi", "Tagihan"),
                 selectedIndex = selectedTabIndex,
                 onTabSelected = onSelectTabIndex,
-                badgeMap = mapOf(1 to (unpaidCount + arrearsCount))
+                badgeMap = mapOf(1 to (unpaidCount + arrearsCount)),
+                activeColor = IxhPopLavender
             )
 
             if (selectedTabIndex == 0) {
-                // Sculpted Vault / Banknote Ledger Card
+                val cashDesign = LocalIxhDesign.current
+                // Sculpted Vault / Banknote Ledger Card (Pop Lavender + Mint/Coral Pods)
                 IxhCard(
-                    backgroundColor = IxhYellow,
+                    backgroundColor = IxhPopLavenderBg,
                     hasHardShadow = true,
                     contentPadding = PaddingValues(0.dp)
                 ) {
-                    // Bold Charcoal Vault Header Bar
+                    // Bold Pop Lavender Vault Header Bar
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(IxhInk)
+                            .background(IxhPopLavender)
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -221,13 +228,14 @@ fun CashMainTabScreen(
                             text = "SALDO KAS TERKONFIRMASI",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhYellow,
+                            color = IxhInk,
                             letterSpacing = 0.5.sp
                         )
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(IxhYellow)
+                                .background(IxhPopMint)
+                                .border(1.4.dp, IxhInk, RoundedCornerShape(8.dp))
                                 .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
                             Text(
@@ -238,6 +246,7 @@ fun CashMainTabScreen(
                             )
                         }
                     }
+                    Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(cashDesign.resolvedOutline))
 
                     Column(
                         modifier = Modifier
@@ -248,16 +257,16 @@ fun CashMainTabScreen(
                             text = formatIdr(netBalance),
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = IxhInk
+                            color = cashDesign.resolvedInk
                         )
                         Text(
                             text = "Dihitung langsung dari transaksi masuk & keluar tercatat",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = IxhInk
+                            color = cashDesign.resolvedTextSecondary
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        val podShape = RoundedCornerShape(topStart = 16.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 16.dp)
+                        val podShape = RoundedCornerShape(topStart = 14.dp, topEnd = 9.dp, bottomStart = 9.dp, bottomEnd = 14.dp)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -265,59 +274,71 @@ fun CashMainTabScreen(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .neubrutalShadow(cornerRadius = 14.dp, offsetX = 2.dp, offsetY = 2.8.dp)
+                                    .neubrutalShadow(
+                                        enabled = !cashDesign.isGlass,
+                                        cornerRadius = 13.dp,
+                                        offsetX = 2.2.dp,
+                                        offsetY = 3.dp,
+                                        shadowColor = cashDesign.resolvedShadowColor
+                                    )
                                     .clip(podShape)
-                                    .background(IxhWhite)
-                                    .border(2.2.dp, IxhInk, podShape)
+                                    .background(cashDesign.resolvedPopMintBg)
+                                    .border(2.2.dp, cashDesign.resolvedOutline, podShape)
                                     .padding(10.dp)
                             ) {
                                 Text(
                                     text = "Total Pemasukan",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = IxhInk
+                                    color = cashDesign.resolvedInk
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = formatIdr(totalIncome),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = IxhGreenText
+                                    color = cashDesign.resolvedSuccessText
                                 )
                                 Text(
                                     text = "$incomeCount transaksi masuk",
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = IxhTextSecondary
+                                    color = cashDesign.resolvedTextSecondary
                                 )
                             }
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .neubrutalShadow(cornerRadius = 14.dp, offsetX = 2.dp, offsetY = 2.8.dp)
+                                    .neubrutalShadow(
+                                        enabled = !cashDesign.isGlass,
+                                        cornerRadius = 13.dp,
+                                        offsetX = 2.2.dp,
+                                        offsetY = 3.dp,
+                                        shadowColor = cashDesign.resolvedShadowColor
+                                    )
                                     .clip(podShape)
-                                    .background(IxhWhite)
-                                    .border(2.2.dp, IxhInk, podShape)
+                                    .background(cashDesign.resolvedPopCoralBg)
+                                    .border(2.2.dp, cashDesign.resolvedOutline, podShape)
                                     .padding(10.dp)
                             ) {
                                 Text(
                                     text = "Total Pengeluaran",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = IxhInk
+                                    color = cashDesign.resolvedInk
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = formatIdr(totalExpense),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = IxhRed
+                                    color = cashDesign.resolvedErrorText
                                 )
                                 Text(
                                     text = "$expenseCount transaksi keluar",
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = IxhTextSecondary
+                                    color = cashDesign.resolvedTextSecondary
                                 )
                             }
                         }
@@ -327,7 +348,7 @@ fun CashMainTabScreen(
                 // Active Bill quick summary card
                 IxhCard(
                     backgroundColor = IxhWhite,
-                    leftStripeColor = IxhYellow,
+                    leftStripeColor = IxhPopLavender,
                     hasHardShadow = true,
                     onClick = { onSelectTabIndex(1) }
                 ) {
@@ -341,26 +362,27 @@ fun CashMainTabScreen(
                                 text = "Tagihan Aktif • Kas Kelas IX-H",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = IxhInk
+                                color = cashDesign.resolvedInk
                             )
                             Text(
                                 text = "$paidCount/$totalStudents lunas • $unpaidCount belum • $arrearsCount tunggakan",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = IxhTextSecondary
+                                color = cashDesign.resolvedTextSecondary
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(IxhInk)
+                                .background(IxhPopLavender)
+                                .border(1.6.dp, cashDesign.resolvedOutline, RoundedCornerShape(10.dp))
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Text(
                                 text = "Kelola →",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = IxhYellow
+                                color = IxhInk
                             )
                         }
                     }
